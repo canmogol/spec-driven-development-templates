@@ -47,6 +47,16 @@ A stack's files:
 TYPE/_shared/, when a type has one, holds what all its stacks share; it is added the same way, before the stack.
 A stack's display name ("Go, net/http") is the parenthesis at the end of its README's first line.
 
+Combinations: combined/NAME/ holds files for parts that work together, added after the parts when the project has
+them. Its .github/ and fragments are placed as a stack's are; everything else goes to the project's top folder, as it
+lies (combined/contract/scripts/backend.py to scripts/backend.py).
+
+| Folder | Added with | Adds |
+| --- | --- | --- |
+| combined/contract/ | a backend, and a frontend or a CLI | contract/, scripts/backend.py, the `contract` job |
+| combined/backend-frontend/ | a backend and a frontend | frontend/e2e-backend.sh, the `e2e-frontend` job |
+| combined/backend-cli/ | a backend and a CLI | cli/scripts/smoke-backend.sh, the `e2e-cli` job |
+
 Rows: each table row of a fragment goes to the table under the same `## ` heading of the project's file, whose
 header row must match; it is appended after the table's last row, and a first cell `T-NN` gets the next threat
 number. When a fragment adds rows to a table, that table's placeholder rows (first cell `<...>`, or every other cell
@@ -70,6 +80,10 @@ FRAGMENTS = {"testing.md": os.path.join("docs", "testing", "README.md"),
              "tech-stack.md": os.path.join("product", "tech-stack.md")}
 STACK_ONLY = {".github", *FRAGMENTS}
 SHARED = "_shared"
+# combined/NAME/: added when the project has every type of the first set and, if the second isn't empty, one of it.
+COMBINED = {"contract": ({"backend"}, {"frontend", "cli"}),
+            "backend-frontend": ({"backend", "frontend"}, set()),
+            "backend-cli": ({"backend", "cli"}, set())}
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 FILL_IN = re.compile(r"<[^<>`|]+>")
 THREAT_ID = re.compile(r"T-(\d+)")
@@ -103,6 +117,12 @@ def display_name(kind, stack):
     with open(os.path.join(ROOT, kind, stack, "README.md"), encoding="utf-8") as f:
         m = re.search(r"\(([^()]+)\)\s*$", f.readline())
     return m.group(1) if m else stack
+
+
+def combinations(kinds):
+    """The combined/ folders a project with these types gets, in COMBINED's order."""
+    kinds = set(kinds)
+    return [name for name, (every, one_of) in COMBINED.items() if every <= kinds and (not one_of or one_of & kinds)]
 
 
 def parse_parts(values):
@@ -227,20 +247,26 @@ def copy_part(kind, stack, target):
                     f"The `{kind}/{stack}` template has no files yet. Its README in the templates repository says"
                     " what it will contain.\n")
         return
+    add_folder(src, dst, target, f"{kind}/{stack}")
+
+
+def add_folder(src, dst, target, label):
+    """Adds a stack or combined/ folder: its files to dst, its workflows, actions, Dependabot entries, required checks
+    and fragment rows to the project's (see the module docstring)."""
     copy_tree(src, dst, skip_top=STACK_ONLY)
     workflows = os.path.join(src, ".github", "workflows")
     if os.path.isdir(workflows):
         for name in sorted(os.listdir(workflows)):
             out = os.path.join(target, ".github", "workflows", name)
             if os.path.exists(out):
-                raise Refused(f"{kind}/{stack} and another part both have .github/workflows/{name}")
+                raise Refused(f"{label} and another part both have .github/workflows/{name}")
             shutil.copy2(os.path.join(workflows, name), out)
     actions = os.path.join(src, ".github", "actions")
     if os.path.isdir(actions):
         for name in sorted(os.listdir(actions)):
             out = os.path.join(target, ".github", "actions", name)
             if os.path.exists(out):
-                raise Refused(f"{kind}/{stack} and another part both have .github/actions/{name}")
+                raise Refused(f"{label} and another part both have .github/actions/{name}")
             copy_tree(os.path.join(actions, name), out)
             add_action_folder(name, target)
     if os.path.isfile(os.path.join(src, ".github", "dependabot.yml")):
@@ -388,6 +414,8 @@ def make(args):
             if os.path.isdir(os.path.join(ROOT, kind, SHARED)):
                 copy_part(kind, SHARED, out)
             copy_part(kind, stack, out)
+        for name in combinations(parts):
+            add_folder(os.path.join(ROOT, "combined", name), out, out, f"combined/{name}")
 
         rows = [f"| `{k}/` | {TITLES[k]}: {display_name(k, s)} |" for k, s in parts.items()]
         stack_rows = [f"| {TITLES[k]} | {display_name(k, s)} (`{k}/{s}`) | `{k}/` |" for k, s in parts.items()]

@@ -1,0 +1,34 @@
+# The CLI and the real backend together on every pull request: cli/scripts/smoke-backend.sh builds the CLI, starts
+# the backend on 127.0.0.1 (scripts/backend.py, backend/serve.sh) and runs the CLI's commands against it. Branch
+# protection requires this job (.github/required-checks).
+name: e2e-cli
+
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-cli-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-cli:
+    name: e2e-cli
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/backend-setup
+
+      - uses: ./.github/actions/cli-setup
+
+      - name: The CLI against the backend
+        run: cli/scripts/smoke-backend.sh

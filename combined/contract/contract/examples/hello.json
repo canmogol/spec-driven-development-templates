@@ -1,0 +1,50 @@
+{
+  "description": "The sample endpoint: a greeting, \"world\" without a name, and 400 for a name over the limit (64 by default). Remove it with the sample.",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/api/hello?name=Ada"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "message": "Hello, Ada!"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/api/hello"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "message": "Hello, world!"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/api/hello?name=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    }
+  ]
+}
