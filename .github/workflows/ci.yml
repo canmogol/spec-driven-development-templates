@@ -276,7 +276,8 @@ jobs:
         run: cli/scripts/release-check.sh
 
   # Each generated project's CodeQL job, with the settings read from the project's own workflow
-  # (scripts/codeql_job.py) and nothing uploaded: proof that the job each stack ships analyzes its code.
+  # (scripts/codeql_job.py) and nothing uploaded: proof that the job each stack ships analyzes its code, and that
+  # the sample code has no finding.
   codeql:
     name: codeql (${{ matrix.part }})
     runs-on: ubuntu-24.04
@@ -345,16 +346,26 @@ jobs:
           upload: never
           output: ${{ runner.temp }}/sarif
 
-      - name: Findings
+      # The sample code must be clean: a finding here would make every new project's first pull request red.
+      - name: No findings
         env:
           SARIF: ${{ runner.temp }}/sarif
         run: |
           python3 -I - "$SARIF" <<'EOF'
           import glob, json, sys
+          total = 0
           for path in sorted(glob.glob(sys.argv[1] + "/*.sarif")):
               with open(path, encoding="utf-8") as f:
                   runs = json.load(f)["runs"]
-              print(path.rsplit("/", 1)[-1], sum(len(r.get("results", [])) for r in runs), "results")
+              for result in (r for run in runs for r in run.get("results", [])):
+                  total += 1
+                  where = result.get("locations", [{}])[0].get("physicalLocation", {})
+                  line = where.get("region", {}).get("startLine", "?")
+                  print(f"{where.get('artifactLocation', {}).get('uri', '?')}:{line}: {result.get('ruleId')}:",
+                        result.get("message", {}).get("text", ""))
+              print(path.rsplit("/", 1)[-1], "read")
+          print(total, "findings")
+          sys.exit(1 if total else 0)
           EOF
 
   attribution:
