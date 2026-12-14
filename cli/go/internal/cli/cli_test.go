@@ -8,9 +8,12 @@ import (
 	"testing"
 )
 
+// noEnv is an environment with nothing set.
+func noEnv(string) (string, bool) { return "", false }
+
 func run(args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
-	code = Run("demo", "1.2.3", args, &out, &errOut)
+	code = Run("demo", "1.2.3", args, noEnv, &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
@@ -36,15 +39,19 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-func TestUsageErrorsExitTwoWithAMessage(t *testing.T) {
+func TestUsageErrorsExitTwoWithTheCommandsUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{}, {"hello"}, {"hello", "--name", ""}, {"hello", "--name", "  "}, {"hello", "--name", "Ada", "extra"},
 		{"--no-such-flag"}, {"no-such-command"},
 	} {
 		code, out, errOut := run(args...)
-		if code != ExitUsage || out != "" || !strings.Contains(errOut, "--help") {
+		if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "demo: ") || !strings.Contains(errOut, "Usage:") {
 			t.Errorf("%q: got %d, stdout %q, stderr %q", args, code, out, errOut)
 		}
+	}
+	// The usage is the failing command's, not the root's.
+	if _, _, errOut := run("hello"); !strings.Contains(errOut, "demo hello [flags]") {
+		t.Errorf("hello without --name: %q", errOut)
 	}
 }
 
@@ -53,10 +60,13 @@ type brokenWriter struct{}
 func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 
 func TestAFailedWriteExitsOne(t *testing.T) {
-	var errOut bytes.Buffer
-	code := Run("demo", "1.2.3", []string{"hello", "--name", "Ada"}, brokenWriter{}, &errOut)
-	if code != ExitFailure || !strings.Contains(errOut.String(), "disk full") {
-		t.Fatalf("got %d %q", code, errOut.String())
+	// --help and --version too: cobra itself would answer 0 and 2 for them.
+	for _, args := range [][]string{{"hello", "--name", "Ada"}, {"--help"}, {"hello", "--help"}, {"--version"}} {
+		var errOut bytes.Buffer
+		code := Run("demo", "1.2.3", args, noEnv, brokenWriter{}, &errOut)
+		if code != ExitFailure || !strings.Contains(errOut.String(), "disk full") {
+			t.Errorf("%q: got %d %q", args, code, errOut.String())
+		}
 	}
 }
 

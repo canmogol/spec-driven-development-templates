@@ -2,12 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
+import { replyJson as reply, stubFetch } from "./test-fetch.ts";
 
 const API = "https://api.example.invalid";
-
-function reply(body: unknown, status = 200): typeof fetch {
-  return vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
-}
 
 describe("App", () => {
   it("shows the API's status after a check", async () => {
@@ -30,6 +27,14 @@ describe("App", () => {
     render(<App apiUrl={API} fetchFn={fetchFn} />);
     await userEvent.click(screen.getByRole("button", { name: "Check the API" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(`Could not reach the API at ${API}.`);
+  });
+
+  it("checks on Enter too, as a form", async () => {
+    const fetchFn = stubFetch((url) => new Response(JSON.stringify({ status: url }), { status: 200 }));
+    render(<App apiUrl={API} fetchFn={fetchFn} />);
+    screen.getByRole("button", { name: "Check the API" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByTestId("health-status")).toHaveTextContent(`${API}/health`);
   });
 
   it("calls its own origin when no API URL is set", async () => {

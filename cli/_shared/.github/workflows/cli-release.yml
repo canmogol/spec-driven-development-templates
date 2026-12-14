@@ -94,13 +94,16 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Checksums and the install script with this repository written in
+      - name: Checksums and the install script with the program's name and this repository written in
         run: |
           set -eu
           cd release
           sha256sum -- *.tar.gz > SHA256SUMS
           cat SHA256SUMS
-          sed "s|^default_repo=\"\"\$|default_repo=\"$GITHUB_REPOSITORY\"|" ../cli/scripts/install.sh > install.sh
+          name=$(../cli/scripts/name.sh)
+          sed -e "s|^name=\"\"\$|name=\"$name\"|" -e "s|^default_repo=\"\"\$|default_repo=\"$GITHUB_REPOSITORY\"|" \
+            ../cli/scripts/install.sh > install.sh
+          grep -q "^name=\"$name\"\$" install.sh
           grep -q "^default_repo=\"$GITHUB_REPOSITORY\"\$" install.sh
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

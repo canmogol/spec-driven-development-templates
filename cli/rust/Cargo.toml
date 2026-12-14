@@ -1,4 +1,5 @@
 [package]
+# The program's name, in one place: the binary (src/main.rs) and CARGO_PKG_NAME follow it; scripts/name.sh reads it.
 name = "{{CLI_NAME}}"
 # The one place the version lives; `--version` prints it and a release tag must match it.
 version = "0.1.0"
@@ -11,10 +12,6 @@ publish = false
 [lib]
 name = "cli"
 path = "src/lib.rs"
-
-[[bin]]
-name = "{{CLI_NAME}}"
-path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "derive"] }

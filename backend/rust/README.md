@@ -43,3 +43,18 @@ curl -s '127.0.0.1:8080/api/hello?name=Ada'
 | One outbound module (none yet) | `TcpStream::connect` |
 
 The owner allows its use with `#[allow(clippy::disallowed_methods)]` and a comment that says why.
+
+## Remove the sample
+
+The sample is `GET /api/hello` and its name limit; `GET /health` stays. Once the first real endpoint exists,
+remove the sample from these places (a test in the templates checks that each path exists):
+
+| Where | What |
+| --- | --- |
+| `backend/src/lib.rs` | `greeting`, `BadName`, `hello`, `HelloQuery`, the `/api/hello` route |
+| `backend/src/config.rs` | `max_name_length` and `MAX_NAME_LENGTH` |
+| `backend/src/main.rs` | The name limit passed to the router |
+| `backend/tests/http.rs` | The `/api/hello` tests |
+| `backend/README.md` | The `MAX_NAME_LENGTH` row and the `curl` line |
+| `docs/testing/README.md` | The greeting in the `(backend)` rows |
+| `contract/examples/hello.json` (with a client part) | The whole file |

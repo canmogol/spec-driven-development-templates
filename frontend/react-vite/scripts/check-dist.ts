@@ -21,13 +21,26 @@ const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const HANDLER = /<[^>]+\son[a-z]+\s*=/i;
 const JS_URL = /\b(?:href|src|action)\s*=\s*["']?\s*javascript:/i;
 const META = /<meta\b[^>]*>/gi;
+const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$|^https?:\/\/\[[0-9a-f:.]+\](?::\d{1,5})?$/i;
 const ATTR = /([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 
-/** The content of the first Content-Security-Policy meta tag, whatever the attribute order and quotes. */
+/** An attribute value with the character references a build writes (`&#39;` for a quote) turned back into text. */
+function decode(value: string): string {
+  return value.replace(
+    /&(?:#(\d+)|#x([0-9a-f]+)|(amp|quot|apos|lt|gt));/gi,
+    (_, dec?: string, hex?: string, name?: string) => {
+      if (dec !== undefined) return String.fromCodePoint(Number(dec));
+      if (hex !== undefined) return String.fromCodePoint(parseInt(hex, 16));
+      return { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" }[(name ?? "").toLowerCase()] ?? "";
+    },
+  );
+}
+
+/** The content of the first Content-Security-Policy meta tag, whatever the attribute order, quotes and escapes. */
 export function metaPolicy(html: string): string | undefined {
   for (const tag of html.match(META) ?? []) {
     const attrs = new Map([...tag.matchAll(ATTR)].map((a) => [(a[1] ?? "").toLowerCase(), a[2] ?? a[3] ?? ""]));
-    if (attrs.get("http-equiv")?.toLowerCase() === "content-security-policy") return attrs.get("content");
+    if (attrs.get("http-equiv")?.toLowerCase() === "content-security-policy") return decode(attrs.get("content") ?? "");
   }
   return undefined;
 }
@@ -59,8 +72,13 @@ export function cspProblems(html: string): string[] {
       .filter((d) => d[0] !== undefined && d[0] !== "")
       .map((d) => [d[0] ?? "", d.slice(1)]),
   );
-  for (const name of ["default-src", "script-src", "object-src", "base-uri"]) {
+  for (const name of ["default-src", "script-src", "object-src", "base-uri", "connect-src"]) {
     if (!directives.has(name)) found.push(`the policy has no ${name}`);
+  }
+  // The page talks to one API and nothing else: its own origin ('self', through the proxy) or one http(s) origin.
+  const connect = directives.get("connect-src");
+  if (connect !== undefined && (connect.length !== 1 || (connect[0] !== "'self'" && !ORIGIN.test(connect[0] ?? "")))) {
+    found.push(`connect-src must be 'self' or exactly one http(s) origin, got ${JSON.stringify(connect.join(" "))}`);
   }
   for (const [name, sources] of directives) {
     // Unsafe keywords are refused in every directive; wide sources only where scripts can come from.

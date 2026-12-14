@@ -1,0 +1,31 @@
+# The API contract on every pull request: builds the backend, then replays contract/examples/*.json against it, a new
+# backend per file (scripts/backend.py replay). Branch protection requires this job (.github/required-checks).
+name: contract
+
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contract-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/backend-setup
+
+      - name: Replay the contract examples against the backend
+        run: python3 -I scripts/backend.py replay

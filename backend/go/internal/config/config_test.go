@@ -1,12 +1,16 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
-func env(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+func env(values map[string]string) Lookup {
+	return func(key string) (string, bool) {
+		v, ok := values[key]
+		return v, ok
+	}
 }
 
 func TestDefaults(t *testing.T) {
@@ -52,6 +56,15 @@ func TestLimitsCannotBeTurnedOff(t *testing.T) {
 	} {
 		if _, err := Load(env(bad)); err == nil {
 			t.Errorf("%v was accepted", bad)
+		}
+	}
+}
+
+func TestAnEmptySettingIsNotAnUnsetOne(t *testing.T) {
+	for _, key := range []string{"HOST", "PORT", "MAX_NAME_LENGTH", "READ_TIMEOUT_SECONDS"} {
+		_, err := Load(env(map[string]string{key: ""}))
+		if err == nil || !strings.Contains(err.Error(), key+" is set but empty") {
+			t.Errorf("%s=\"\": got %v", key, err)
 		}
 	}
 }

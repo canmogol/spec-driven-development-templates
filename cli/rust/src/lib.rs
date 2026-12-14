@@ -6,7 +6,7 @@ pub mod apiclient;
 
 use std::io::{self, Write};
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 
 /// Exit codes, as README.md lists them.
 pub mod exit {
@@ -42,6 +42,19 @@ pub enum Command {
 
 fn non_blank(value: &str) -> Result<String, String> {
     if value.trim().is_empty() { Err("must not be empty".to_owned()) } else { Ok(value.to_owned()) }
+}
+
+/// The usage of the command `args` name (the program's when they name none), for a usage error whose message has
+/// none: clap leaves it out of a value's error.
+#[must_use]
+pub fn usage(args: &[String]) -> String {
+    let mut command = Cli::command();
+    command.build();
+    let named = args.iter().find_map(|arg| command.find_subcommand(arg).map(|sub| sub.get_name().to_owned()));
+    match named.and_then(|name| command.find_subcommand_mut(name)) {
+        Some(sub) => sub.render_usage().to_string(),
+        None => command.render_usage().to_string(),
+    }
 }
 
 /// Runs the parsed command, writing its result to `out`.
@@ -134,6 +147,14 @@ mod tests {
             let error = parse(args).expect_err("refused");
             assert_eq!(error.exit_code(), i32::from(exit::USAGE), "{args:?}");
         }
+    }
+
+    #[test]
+    fn usage_names_the_command() {
+        let args = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let hello = usage(&args(&["hello", "--name", ""]));
+        assert!(hello.contains(" hello ") && hello.contains("--name <NAME>"), "{hello}");
+        assert!(usage(&args(&["--no-such-flag"])).starts_with(&format!("Usage: {}", env!("CARGO_PKG_NAME"))));
     }
 
     struct Broken;

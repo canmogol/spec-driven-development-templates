@@ -14,8 +14,8 @@
 # Exit codes: 0 installed, 1 refused or failed (nothing was installed), 2 bad options.
 set -eu
 
-name="{{CLI_NAME}}"
-# The release workflow writes the repository here in the copy it publishes.
+# The release workflow writes the program's name (scripts/name.sh) and the repository here in the copy it publishes.
+name=""
 default_repo=""
 
 version=latest
@@ -28,6 +28,7 @@ die() {
   echo "install.sh: $*" >&2
   exit 1
 }
+[ -n "$name" ] || die "this copy has no program name written in; use the install.sh a release publishes"
 usage() {
   echo "install.sh: $*" >&2
   echo "usage: install.sh [--version X.Y.Z] [--dir DIR] [--repo OWNER/REPO] [--require-attestation] [--base-url URL]" >&2

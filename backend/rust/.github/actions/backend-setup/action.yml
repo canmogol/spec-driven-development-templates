@@ -1,0 +1,11 @@
+# The backend's toolchain, for every workflow that builds or runs it (backend.yml, the contract and end-to-end jobs):
+# rustup is on the runner, and the first cargo call in backend/ installs the release backend/rust-toolchain.toml names.
+name: backend-setup
+description: Rust for the backend
+runs:
+  using: composite
+  steps:
+    - name: The Rust release rust-toolchain.toml names
+      shell: bash
+      working-directory: backend
+      run: cargo --version

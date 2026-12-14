@@ -1,6 +1,8 @@
 # Appended to the project's .github/dependabot.yml by new-project.sh.
 version: 2
 updates:
+  # TypeScript stays below 6.1 until typescript-eslint supports a newer one (its peer range); drop the ignore when it
+  # does.
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -17,3 +19,6 @@ updates:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       frontend-vite:
         patterns: ["vite", "@vitejs/*"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]

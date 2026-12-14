@@ -55,6 +55,9 @@ anything is written. The rules are in `scripts/new_project.py`'s docstring.
 
 ## Stack folders
 
+`combined/NAME/` holds files for parts that work together (the contract and its replay, the browser checks and the
+CLI against the real backend); the generator adds them when the project has those parts (`combined/README.md`).
+
 `scripts/new_project.py` places a stack's files (its docstring has the table): workflows to the project's
 `.github/workflows/`, `.github/dependabot.yml` entries and `.github/required-checks` names appended to the project's,
 `testing.md`, `threat-model.md` and `tech-stack.md` rows merged into the project's testing index, threat model and
@@ -65,7 +68,9 @@ tech stack, the rest (its `README.md` included) to `TYPE/`. Every stack keeps th
 | Workflows | `TYPE.yml` (pull-request checks), `TYPE-codeql.yml` (CodeQL), `TYPE-nightly.yml` (scheduled checks); `cli-release.yml` too for a CLI |
 | Required check | The PR job is named after its type (`backend`) and listed in the stack's `.github/required-checks`, so `scripts/protect_branch.py` requires it |
 | One check script | `TYPE/check.sh` runs everything the PR job runs; the job and this repository's CI both call it |
-| Default address | A backend listens on `127.0.0.1:8080`, set by `HOST` and `PORT`; the frontend's dev and preview servers proxy `/health` and `/api` there |
+| Default address | A backend listens on `127.0.0.1:8080`, set by `HOST` and `PORT`; the frontend's dev and preview servers (pinned to `127.0.0.1:5173` and `:4173`) proxy `/health` and `/api` there |
+| Starting a backend | `backend/serve.sh build`, then `backend/serve.sh run` in the foreground on `HOST` and `PORT`; `.github/actions/backend-setup` installs its toolchain in a workflow (`cli-setup` for a CLI) |
+| Remove the sample | Each stack README's `## Remove the sample` table lists every place the sample lives; a test checks each path exists |
 | Display name | The parenthesis at the end of the README's first line, `# {{PROJECT_NAME}} — Backend (Go, net/http)` |
 | Dependabot groups | Named after the part: `backend-go`, `frontend-npm`, `cli-cargo` |
 | Testing rows | Tests rows are `Layer (part)`: `Unit (backend)`, `Binary (CLI)`; rows shared by a type's stacks say nothing stack-specific |

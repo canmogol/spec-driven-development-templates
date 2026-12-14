@@ -27,4 +27,4 @@
 | --- | --- | --- |
 | Fuzzing with cargo-fuzz (backend) | Needs a nightly Rust toolchain | proptest on every PR |
 | Coverage report (backend) | Needs another tool (cargo-llvm-cov) | cargo-mutants nightly |
-| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |
+| OpenAPI file and generated clients (backend) | The sample has two endpoints; add `contract/openapi.yaml` with the first real one and generate the frontend's and CLI's clients from it | HTTP tests on the responses; with a frontend or CLI part, `contract/examples/` replayed against the running backend in CI `contract` |

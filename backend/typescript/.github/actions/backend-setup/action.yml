@@ -1,0 +1,12 @@
+# The backend's toolchain, for every workflow that builds or runs it (backend.yml, the contract and end-to-end jobs):
+# Node as backend/.nvmrc names it, with the npm cache keyed on backend/package-lock.json.
+name: backend-setup
+description: Node for the backend
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: backend/.nvmrc
+        cache: npm
+        cache-dependency-path: backend/package-lock.json

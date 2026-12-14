@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { ApiError, fetchHealth, type Health } from "./api.ts";
 
 type State =
@@ -22,15 +22,23 @@ export function App({ apiUrl, fetchFn }: AppProps) {
     }
   }
 
+  // A form, so Enter works too. React 19's types mark FormEvent deprecated: type handlers with SyntheticEvent.
+  function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void check();
+  }
+
   return (
     <main>
       <h1>API status</h1>
       <p>
         API: <code>{apiUrl === "" ? "this site" : apiUrl}</code>
       </p>
-      <button type="button" onClick={() => void check()} disabled={state.kind === "loading"}>
-        Check the API
-      </button>
+      <form onSubmit={onSubmit}>
+        <button type="submit" disabled={state.kind === "loading"}>
+          Check the API
+        </button>
+      </form>
       <div role="status" aria-live="polite">
         {state.kind === "loading" && <p>Checking…</p>}
         {state.kind === "ok" && (

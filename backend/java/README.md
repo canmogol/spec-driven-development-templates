@@ -42,3 +42,21 @@ curl -s '127.0.0.1:8080/api/hello?name=Ada'
 | `app.backend.config` | `System.getenv` |
 | `app.backend.process` | `ProcessBuilder`, `Runtime.exec` |
 | `app.backend.outbound` | `java.net.http`, `java.net.Socket`, Spring's `RestClient` and `RestTemplate` |
+
+## Remove the sample
+
+The sample is `GET /api/hello` and its name limit; `GET /health` stays. Once the first real endpoint exists,
+remove the sample from these places (a test in the templates checks that each path exists):
+
+| Where | What |
+| --- | --- |
+| `backend/src/main/java/app/backend/api/Greeting.java` | The whole file |
+| `backend/src/main/java/app/backend/api/HelloController.java` | `hello` and its error handler; `health` stays |
+| `backend/src/main/java/app/backend/config/BackendProperties.java` | `maxNameLength` |
+| `backend/src/main/resources/application.properties` | `backend.max-name-length` |
+| `backend/src/test/java/app/backend/api/GreetingTest.java` | The whole file |
+| `backend/src/test/java/app/backend/api/HelloControllerTest.java` | The `/api/hello` cases |
+| `backend/src/test/java/app/backend/config/BackendPropertiesTest.java` | The `maxNameLength` cases |
+| `backend/README.md` | The name-length settings row and the `curl` line |
+| `docs/testing/README.md` | The greeting in the `(backend)` rows |
+| `contract/examples/hello.json` (with a client part) | The whole file |

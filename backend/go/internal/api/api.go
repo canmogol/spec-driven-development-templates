@@ -1,10 +1,13 @@
-// Package api is the HTTP API: GET /health and GET /api/hello?name=X, both answering JSON.
+// Package api is the HTTP API: GET /health and GET /api/hello?name=X, every answer JSON, errors included. A route
+// answers a method it doesn't take with 405 and Allow, an unknown path is 404, and a path that isn't in clean form
+// (/api//hello, /api/./hello) is 404 too, where http.ServeMux would answer in plain text or redirect.
 package api
 
 import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,21 +30,61 @@ func Greeting(name string, maxLength int) (string, error) {
 	return "Hello, " + name + "!", nil
 }
 
-// New returns the API's handler.
+// New returns the API's handler. Add an endpoint as a route: mux.Handle(path, route{{method, handler}, ...}).
 func New(maxNameLength int) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("/health", route{{http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
 		write(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
-	mux.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) {
+	}}})
+	mux.Handle("/api/hello", route{{http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		message, err := Greeting(r.URL.Query().Get("name"), maxNameLength)
 		if err != nil {
-			write(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		write(w, http.StatusOK, map[string]string{"message": message})
+	}}})
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "There is nothing at this path.")
 	})
-	return mux
+	return clean(mux)
+}
+
+// route sends a request to the handler for its method, or answers 405 with Allow, in JSON. Register paths with
+// mux.Handle(path, route{...}), not "GET /path" patterns, whose 405 is plain text.
+type route []struct {
+	method string
+	handle http.HandlerFunc
+}
+
+func (rt route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	methods := make([]string, 0, len(rt))
+	for _, m := range rt {
+		if m.method == r.Method {
+			m.handle(w, r)
+			return
+		}
+		methods = append(methods, m.method)
+	}
+	allow := strings.Join(methods, ", ")
+	w.Header().Set("Allow", allow)
+	writeError(w, http.StatusMethodNotAllowed, "This path takes only "+allow+".")
+}
+
+// clean answers 404 for a path that isn't in clean form, where ServeMux would answer with a plain-text redirect.
+func clean(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "" || p[0] != '/' || (path.Clean(p) != p && path.Clean(p)+"/" != p) {
+			writeError(w, http.StatusNotFound, "There is nothing at this path.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	write(w, status, map[string]string{"error": message})
 }
 
 func write(w http.ResponseWriter, status int, body map[string]string) {

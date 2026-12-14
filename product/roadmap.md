@@ -32,6 +32,7 @@ Spec: `../specs/001-process-core/`
 
 - [ ] A To Do app with `backend/`, `frontend/` and `cli/` in one repository, generated from these templates
 - [x] The setup lessons (the To Do app's template feedback, items 1 to 23) folded back into the templates (specs `../specs/005-follow-ups/`, `../specs/006-todo-lessons/`)
+- [x] The later lessons (the To Do app's template feedback, items 24 to 42) folded back into the templates, with checks of the parts together (spec `../specs/007-more-todo-lessons/`)
 - [ ] Lessons from it folded back into the templates
 
 **Gate:** the To Do app reaches its first release through the spec flow alone.

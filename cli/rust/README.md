@@ -17,10 +17,11 @@
 | Code | Meaning |
 | --- | --- |
 | 0 | Done |
-| 1 | The command ran and failed, for example writing its output |
+| 1 | The command ran and failed, for example writing its output (`--help` and `--version` included) |
 | 2 | Bad usage: no command, an unknown command or flag, a missing or empty `--name`, extra arguments |
 
-Errors go to stderr, results to stdout. `scripts/smoke.sh` and the tests check every code.
+Errors go to stderr, results to stdout; a usage error prints the message and the command's usage. `scripts/smoke.sh`
+and the tests check every code.
 
 ## Layout
 
@@ -58,3 +59,17 @@ sh install.sh --require-attestation
 
 `install.sh` checks the archive's SHA-256 and, with `gh` logged in, its build provenance attestation; see
 `cli/docs/releasing.md`.
+
+## Remove the sample
+
+The sample is the `hello` command. Once the first real command exists, remove it from these places (a test in
+the templates checks that each path exists):
+
+| Where | What |
+| --- | --- |
+| `cli/src/lib.rs` | `Command::Hello`, `greeting`, `render`, `non_blank` and their tests |
+| `cli/tests/cli.rs` | `hello` in the golden-file, exit-code and `/dev/full` cases |
+| `cli/testdata/golden/hello-help.txt` | The whole file; `UPDATE_GOLDEN=1 cargo test --test cli` writes the new command's |
+| `cli/scripts/smoke.sh` | The `hello` lines |
+| `cli/README.md` | The `hello` lines under Use |
+| `docs/testing/README.md` | `hello` in the `(CLI)` rows |

@@ -139,6 +139,31 @@ class CheckSpecsTest(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("specs/001-thing: missing plan.md, tasks.md", out)
 
+    def test_ready_needs_only_its_spec_like_a_draft(self):
+        files = tree(status="Ready")
+        del files["specs/001-thing/plan.md"]
+        del files["specs/001-thing/tasks.md"]
+        code, out = run(files)
+        self.assertEqual(0, code, out)
+        code, out = run(tree(status="Ready", one="Pending"))
+        self.assertEqual(0, code, out)
+        code, out = run(tree(status="Ready", one="No"))
+        self.assertEqual(1, code, out)
+        self.assertIn("article I fails", out)
+
+    def test_only_the_four_statuses_are_accepted(self):
+        for good in ("Draft", "Ready", "In progress", "Done", "in progress"):
+            with self.subTest(good=good):
+                code, out = run(tree(status=good, open_mark="x"))
+                self.assertEqual(0, code, out)
+        for bad in ("Dnoe", "Finished", "In Review", "Ready?", "Draft-ish"):
+            with self.subTest(bad=bad):
+                files = tree(status=bad, open_mark="x")
+                del files["specs/001-thing/plan.md"]
+                code, out = run(files)
+                self.assertEqual(1, code, out)
+                self.assertIn(f"status {bad!r} is not Draft, Ready, In progress or Done", out)
+
     def test_done_with_an_open_task_fails(self):
         code, out = run(tree(status="Done"))
         self.assertEqual(1, code, out)

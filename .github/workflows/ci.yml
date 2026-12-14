@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/linters
 
       - name: shellcheck
-        run: shellcheck -S warning scripts/*.sh common/.githooks/* cli/_shared/*.sh cli/_shared/scripts/*.sh cli/*/scripts/*.sh backend/*/check.sh frontend/*/check.sh
+        run: shellcheck -S warning scripts/*.sh common/.githooks/* cli/_shared/*.sh cli/_shared/scripts/*.sh cli/*/scripts/*.sh backend/*/check.sh backend/*/serve.sh frontend/*/check.sh combined/*/*/*.sh combined/*/cli/scripts/*.sh
 
       - name: actionlint
         env:
@@ -39,9 +39,14 @@ jobs:
           actionlint frontend/react-vite/.github/workflows/*.yml
           actionlint backend/*/.github/workflows/*.yml
           actionlint cli/_shared/.github/workflows/*.yml
+          actionlint combined/*/.github/workflows/*.yml
 
       - name: ruff
-        run: ruff check scripts common/scripts
+        run: ruff check scripts common/scripts combined
+
+      # The source project's name must never reach a generated project (D-031).
+      - name: source name
+        run: python3 -I scripts/check_source_name.py .
 
       - name: action pins
         run: |
@@ -50,6 +55,7 @@ jobs:
           python3 -I common/scripts/check_action_pins.py frontend/react-vite
           for stack in backend/*/; do python3 -I common/scripts/check_action_pins.py "$stack"; done
           for root in cli/_shared cli/go cli/rust cli/java-graalvm; do python3 -I common/scripts/check_action_pins.py "$root"; done
+          for root in combined/*/; do python3 -I common/scripts/check_action_pins.py "$root"; done
 
   test:
     name: test
@@ -65,6 +71,9 @@ jobs:
 
       - name: template script tests
         run: python3 -m unittest discover -v -s scripts/tests -t scripts/tests
+
+      - name: combined script tests
+        run: python3 -m unittest discover -v -s combined/contract/scripts/tests -t combined/contract/scripts/tests
 
       - name: specs
         run: python3 -I common/scripts/check_specs.py .
@@ -435,6 +444,66 @@ jobs:
       - name: Logs
         if: always()
         run: cat "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/preview.log" 2>/dev/null || true
+
+  # The parts together, as a project with a backend, a frontend and a CLI runs them: each backend stack generated
+  # into the workspace root (so its backend-setup and the CLI's cli-setup actions install the toolchains), then the
+  # project's contract replay, browser checks against the real backend and the CLI against the real backend.
+  combined:
+    name: combined (backend/${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { backend: go, cli: go }
+          - { backend: java, cli: go }
+          - { backend: typescript, cli: rust }
+          - { backend: rust, cli: go }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: templates
+          persist-credentials: false
+
+      - name: Generate
+        env:
+          BACKEND: ${{ matrix.backend }}
+          CLI: ${{ matrix.cli }}
+        run: |
+          set -euo pipefail
+          parts=(--part "backend/$BACKEND" --part frontend/react-vite --part "cli/$CLI")
+          templates/scripts/new-project.sh --name "Demo" --description "A project made by CI." --repo example/demo \
+            "${parts[@]}" "$RUNNER_TEMP/demo"
+          python3 -I templates/scripts/check_generated.py "$RUNNER_TEMP/demo" "${parts[@]}"
+          mv templates "$RUNNER_TEMP/templates"
+          cp -a "$RUNNER_TEMP/demo/." "$GITHUB_WORKSPACE/"
+
+      - uses: ./.github/actions/backend-setup
+
+      - uses: ./.github/actions/cli-setup
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: Contract replay against the backend (the contract job)
+        run: python3 -I scripts/backend.py replay
+
+      - name: The CLI against the backend (the e2e-cli job)
+        run: cli/scripts/smoke-backend.sh
+
+      - name: Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Browser checks against the backend (the e2e-frontend job)
+        run: frontend/e2e-backend.sh
 
   attribution:
     name: attribution

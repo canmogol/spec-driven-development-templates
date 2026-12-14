@@ -45,27 +45,28 @@ fn exit_codes() {
         (0, &["hello", "--name", "Ada"][..]),
         (2, &[]),
         (2, &["hello"]),
+        (2, &["hello", "--name", ""]),
+        (2, &["hello", "--name", "  "]),
+        (2, &["hello", "--name", "Ada", "extra"]),
         (2, &["--no-such-flag"]),
         (2, &["no-such-command"]),
     ] {
         let output = run(args);
         assert_eq!(output.status.code(), Some(code), "{args:?}");
         if code == 2 {
-            assert!(output.stdout.is_empty() && !output.stderr.is_empty(), "{args:?}");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.stdout.is_empty() && stderr.contains("Usage:"), "{args:?}: {stderr}");
         }
     }
 }
 
 #[test]
 fn an_unwritable_stdout_exits_one() {
-    let Ok(full) = File::options().write(true).open("/dev/full") else {
-        return;
-    };
-    let status = Command::new(BIN)
-        .args(["hello", "--name", "Ada"])
-        .stdout(full)
-        .stderr(Stdio::null())
-        .status()
-        .expect("the binary runs");
-    assert_eq!(status.code(), Some(1));
+    for args in [&["hello", "--name", "Ada"][..], &["--help"], &["--version"]] {
+        let Ok(full) = File::options().write(true).open("/dev/full") else {
+            return;
+        };
+        let status = Command::new(BIN).args(args).stdout(full).stderr(Stdio::null()).status().expect("the binary runs");
+        assert_eq!(status.code(), Some(1), "{args:?}");
+    }
 }

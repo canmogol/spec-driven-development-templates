@@ -44,6 +44,45 @@ describe("cspProblems", () => {
     },
   );
 
+  function withConnect(sources: string): string {
+    return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; object-src 'none'; base-uri 'none'; connect-src ${sources}">`;
+  }
+
+  it.each(["'self'", "https://api.example.invalid", "http://127.0.0.1:8080", "http://[::1]:8080"])(
+    "accepts connect-src %s",
+    (sources) => {
+      expect(cspProblems(withConnect(sources))).toEqual([]);
+    },
+  );
+
+  it.each([
+    "*",
+    "https:",
+    "http:",
+    "'self' https://api.example.invalid",
+    "https://a.example.invalid https://b.example.invalid",
+    "https://*.example.invalid",
+    "https://api.example.invalid/v1",
+    "data:",
+    "'none'",
+  ])("refuses connect-src %s", (sources) => {
+    expect(cspProblems(withConnect(sources))).toEqual([
+      `connect-src must be 'self' or exactly one http(s) origin, got ${JSON.stringify(sources)}`,
+    ]);
+  });
+
+  it("reads a policy whose quotes the build wrote as character references", () => {
+    expect(cspProblems(withConnect("&#39;self&#39;").replaceAll("'", "&#39;"))).toEqual([]);
+    expect(cspProblems(withConnect("&#x27;self&#x27; *"))).toEqual([
+      `connect-src must be 'self' or exactly one http(s) origin, got "'self' *"`,
+    ]);
+  });
+
+  it("refuses a policy without connect-src", () => {
+    const html = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; object-src 'none'; base-uri 'none'">`;
+    expect(cspProblems(html)).toEqual(["the policy has no connect-src"]);
+  });
+
   it("lets the page reach its own origin, or the API's origin only", () => {
     expect(pagePolicy("")).toContain("connect-src 'self';");
     expect(pagePolicy("https://api.example.invalid/v1")).not.toContain("connect-src 'self'");

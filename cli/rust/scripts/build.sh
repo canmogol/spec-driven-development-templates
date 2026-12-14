@@ -9,4 +9,4 @@ case "$(uname -m)" in
   *) echo "build.sh: no target for $(uname -m)" >&2; exit 1 ;;
 esac
 RUSTFLAGS="-D warnings" cargo build --release --locked --target "$triple" >&2
-echo "$(pwd)/target/$triple/release/{{CLI_NAME}}"
+echo "$(pwd)/target/$triple/release/$(scripts/name.sh)"

@@ -25,11 +25,21 @@ type failure struct{ err error }
 func (f failure) Error() string { return f.err.Error() }
 func (f failure) Unwrap() error { return f.err }
 
-// Run runs the program with args (without the program's name) and returns its exit code.
-func Run(name, version string, args []string, stdout, stderr io.Writer) int {
-	root := newRoot(name, version, stdout, stderr)
+// Lookup reads one environment variable: its value, and whether it is set at all (os.LookupEnv in main.go). The
+// commands read settings through it, never through os, so their tests pass their own environment.
+type Lookup func(key string) (string, bool)
+
+// Run runs the program with args (without the program's name) and returns its exit code. A usage error prints the
+// message and the failing command's usage; output that can't be written, --help and --version included, is exit 1.
+func Run(name, version string, args []string, lookup Lookup, stdout, stderr io.Writer) int {
+	out := &recordingWriter{w: stdout}
+	root := newRoot(name, version, lookup, out, stderr)
 	root.SetArgs(args)
-	err := root.Execute()
+	cmd, err := root.ExecuteC()
+	if out.err != nil {
+		// cobra ignores a failed write of --help and reports one of --version as a usage error; both are exit 1.
+		err = failure{fmt.Errorf("writing the output: %w", out.err)}
+	}
 	if err == nil {
 		return ExitOK
 	}
@@ -38,11 +48,30 @@ func Run(name, version string, args []string, stdout, stderr io.Writer) int {
 	if errors.As(err, &f) {
 		return ExitFailure
 	}
-	_, _ = fmt.Fprintf(stderr, "Run '%s --help' for usage.\n", name)
+	if cmd == nil {
+		cmd = root
+	}
+	_, _ = fmt.Fprint(stderr, "\n"+cmd.UsageString())
 	return ExitUsage
 }
 
-func newRoot(name, version string, stdout, stderr io.Writer) *cobra.Command {
+// recordingWriter keeps the first error a write to stdout gave, whoever wrote it.
+type recordingWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (r *recordingWriter) Write(p []byte) (int, error) {
+	n, err := r.w.Write(p)
+	if err != nil && r.err == nil {
+		r.err = err
+	}
+	return n, err
+}
+
+// newRoot builds the command tree. lookup is for the settings a command reads from the environment; the sample
+// reads none.
+func newRoot(name, version string, _ Lookup, stdout, stderr io.Writer) *cobra.Command {
 	root := &cobra.Command{
 		Use:           name,
 		Short:         "The project's command-line program",

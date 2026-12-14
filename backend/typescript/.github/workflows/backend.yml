@@ -26,11 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: backend/.nvmrc
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
+      - uses: ./.github/actions/backend-setup
 
       - name: Checks and tests
         run: backend/check.sh

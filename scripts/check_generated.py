@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Checks a project made by new-project.sh: every common file is there, every placeholder is filled, the git hooks are
-executable, CLAUDE.md is the one pointer line, and each chosen part has its folder, its stack's files and its
-workflows. Fill-in placeholders (`<Capitalised text>`) may stay only where the project fills them in: none in a
-part's Markdown files, and no placeholder row in a table that a part's testing.md, threat-model.md or tech-stack.md
-added rows to.
+executable, CLAUDE.md is the one pointer line, each chosen part has its folder, its stack's files and its
+workflows, and the files of the combined/ folders its parts call for (new_project.py, "Combinations") are there.
+Fill-in placeholders (`<Capitalised text>`) may stay only where the project fills them in: none in a part's Markdown
+files, and no placeholder row in a table that a part's testing.md, threat-model.md or tech-stack.md added rows to.
 
 Usage: python3 -I scripts/check_generated.py TARGET [--part TYPE/STACK]...
 """
@@ -12,6 +12,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from new_project import combinations  # noqa: E402 - the generator's own rule for which combined/ folders apply
 SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
         "playwright-report", "coverage"}
 FRAGMENTS = {"testing.md": os.path.join("docs", "testing", "README.md"),
@@ -35,17 +37,19 @@ def common_files():
 
 
 def stack_files(part):
-    """(path in the project, path in the templates) for each file of a stack, as new-project.sh places them."""
+    """The path in the project of each file of a stack (or of combined/NAME), as new-project.sh places them."""
     kind = part.split("/")[0]
     base = os.path.join(ROOT, part)
     if not os.path.isdir(base) or sorted(n for n in os.listdir(base) if n not in SKIP) == ["README.md"]:
         return
+    # A stack's files go to TYPE/; a combined folder's to the project's top folder.
+    into = "" if kind == "combined" else kind
     for folder, dirs, names in os.walk(base):
         rel = os.path.relpath(folder, base)
         dirs[:] = [d for d in dirs if d not in SKIP and not (rel == "." and d in STACK_ONLY)]
         for name in names:
             if not (rel == "." and name in STACK_ONLY):
-                yield os.path.normpath(os.path.join(kind, rel, name))
+                yield os.path.normpath(os.path.join(into, rel, name))
     workflows = os.path.join(base, ".github", "workflows")
     if os.path.isdir(workflows):
         for name in os.listdir(workflows):
@@ -56,7 +60,7 @@ def stack_files(part):
         for name in names:
             yield os.path.join(".github", "actions", os.path.relpath(os.path.join(folder, name), actions))
     # What every stack of the type shares, added before the stack's own.
-    if not part.endswith("/" + SHARED) and os.path.isdir(os.path.join(ROOT, kind, SHARED)):
+    if kind != "combined" and not part.endswith("/" + SHARED) and os.path.isdir(os.path.join(ROOT, kind, SHARED)):
         yield from stack_files(f"{kind}/{SHARED}")
 
 
@@ -93,7 +97,8 @@ def headings_with_rows(path):
 def leftover_rows(target, part):
     """Placeholder rows left in the tables that the part's fragments (and its type's _shared ones) add rows to."""
     kind, found = part.split("/")[0], []
-    folders = [part] + ([f"{kind}/{SHARED}"] if os.path.isdir(os.path.join(ROOT, kind, SHARED)) else [])
+    shared = kind != "combined" and os.path.isdir(os.path.join(ROOT, kind, SHARED))
+    folders = [part] + ([f"{kind}/{SHARED}"] if shared else [])
     for folder in folders:
         for fragment, dest in FRAGMENTS.items():
             src = os.path.join(ROOT, folder, fragment)
@@ -142,9 +147,10 @@ def problems(target, parts):
         with open(claude, encoding="utf-8") as f:
             if f.read() != POINTER:
                 found.append(f"CLAUDE.md: must be exactly {POINTER.strip()!r}")
-    for part in parts:
+    combined = [f"combined/{name}" for name in combinations(p.split("/")[0] for p in parts)]
+    for part in parts + combined:
         kind = part.split("/")[0]
-        if not os.path.isfile(os.path.join(target, kind, "README.md")):
+        if kind != "combined" and not os.path.isfile(os.path.join(target, kind, "README.md")):
             found.append(f"{kind}/README.md: missing for --part {part}")
         for rel in sorted(stack_files(part)):
             path = os.path.join(target, rel)

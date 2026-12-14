@@ -12,6 +12,8 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
   # The frontend template's own lockfile; generated projects get frontend/react-vite/.github/dependabot.yml.
+  # TypeScript stays below 6.1 until typescript-eslint supports a newer one (its peer range); drop the ignore when it
+  # does.
   - package-ecosystem: npm
     directory: /frontend/react-vite
     schedule:
@@ -20,6 +22,9 @@ updates:
       npm-minor-patch:
         update-types: ["minor", "patch"]
         patterns: ["*"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   # The backend templates' own manifests; generated projects get backend/STACK/.github/dependabot.yml. backend/go is
   # updated by hand: its module path holds {{REPO}}, which Go tools can't read (CONTRIBUTING.md).
   - package-ecosystem: maven

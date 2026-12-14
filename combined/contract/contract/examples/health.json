@@ -1,0 +1,20 @@
+{
+  "description": "GET /health answers 200 with the status, in JSON.",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "status": "ok"
+        }
+      }
+    }
+  ]
+}

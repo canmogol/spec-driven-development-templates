@@ -1,5 +1,6 @@
 """Cases for scripts/new-project.sh and scripts/check_generated.py."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,12 @@ def check(target, *parts):
     p = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "check_generated.py"), target, *args],
                        capture_output=True, text=True, check=False)
     return p.returncode, p.stdout + p.stderr
+
+
+def name_of(target):
+    """What the generated CLI's scripts/name.sh prints."""
+    return subprocess.run([os.path.join(target, "cli/scripts/name.sh")], capture_output=True, text=True,
+                          check=True).stdout
 
 
 def read(path):
@@ -276,10 +283,12 @@ class CliStacksTest(unittest.TestCase):
                     self.assertTrue(os.path.isfile(os.path.join(target, rel)), f"{stack}: {rel}")
                 for gone in ("cli/.github", "cli/testing.md", "cli/_shared"):
                     self.assertFalse(os.path.exists(os.path.join(target, gone)), f"{stack}: {gone}")
-                for script in ("install.sh", "smoke.sh", "release-check.sh", "build.sh", "check.sh"):
+                for script in ("install.sh", "smoke.sh", "release-check.sh", "build.sh", "check.sh", "name.sh"):
                     self.assertTrue(os.access(os.path.join(target, "cli/scripts", script), os.X_OK), script)
                 self.assertIn("### Exit codes", read(os.path.join(target, "cli/README.md")))
-                self.assertIn('name="democli"', read(os.path.join(target, "cli/scripts/install.sh")))
+                # The name has one place per stack, which scripts/name.sh reads; install.sh gets it at release.
+                self.assertEqual("democli\n", name_of(target), stack)
+                self.assertIn('\nname=""\n', read(os.path.join(target, "cli/scripts/install.sh")))
                 self.assertTrue(os.access(os.path.join(target, "cli/check.sh"), os.X_OK), stack)
                 self.assertTrue(os.path.isfile(os.path.join(target, ".github/workflows/cli-codeql.yml")), stack)
                 names = [n for n in read(os.path.join(target, ".github/required-checks")).splitlines()
@@ -489,7 +498,7 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(0, check(self.target, "cli/rust", "backend/go")[0])
         self.assertIn('name = "todo-cli"', read(os.path.join(self.target, "cli/Cargo.toml")))
         self.assertIn("Usage: todo-cli <COMMAND>", read(os.path.join(self.target, "cli/testdata/golden/help.txt")))
-        self.assertIn('name="todo-cli"', read(os.path.join(self.target, "cli/scripts/install.sh")))
+        self.assertEqual("todo-cli\n", name_of(self.target))
         self.assertIn("github.com/example/todo-app/releases", read(os.path.join(self.target, "cli/docs/releasing.md")))
         self.assertIn('"github.com/example/todo-app/backend/internal/api"',
                       read(os.path.join(self.target, "backend/cmd/server/main.go")))
@@ -499,7 +508,8 @@ class OptionsTest(unittest.TestCase):
         code, out = run("--name", "To Do", "--part", "cli/java-graalvm", self.target)
         self.assertEqual(0, code, out)
         self.assertIn('NAME = "todo"', read(os.path.join(self.target, "cli/src/main/java/cli/Main.java")))
-        self.assertIn("<imageName>todo</imageName>", read(os.path.join(self.target, "cli/pom.xml")))
+        self.assertIn("<cli.name>todo</cli.name>", read(os.path.join(self.target, "cli/pom.xml")))
+        self.assertEqual("todo\n", name_of(self.target))
         self.assertIn("<artifactId>to-do</artifactId>", read(os.path.join(self.target, "cli/pom.xml")))
         self.assertIn("github.com/OWNER/to-do/releases", read(os.path.join(self.target, "cli/README.md")))
         self.assertIn("no --repo given: replace OWNER", out)
@@ -589,3 +599,132 @@ class CheckGeneratedPlaceholdersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# What each combined/ folder puts in a project.
+COMBINED_FILES = {"contract": ["contract/README.md", "contract/examples/health.json", "scripts/backend.py",
+                               "scripts/tests/test_backend.py", ".github/workflows/contract.yml"],
+                  "backend-frontend": ["frontend/e2e-backend.sh", ".github/workflows/e2e-frontend.yml"],
+                  "backend-cli": ["cli/scripts/smoke-backend.sh", ".github/workflows/e2e-cli.yml"]}
+
+
+class CombinedTest(unittest.TestCase):
+    """combined/NAME/ folders: added when the parts work together, placed like a stack's, checked by check_generated."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def make(self, *parts):
+        target = os.path.join(self.tmp, "-".join(p.replace("/", "_") for p in parts) or "none")
+        code, out = run("--name", "Demo", "--description", "A demo.", *[a for p in parts for a in ("--part", p)],
+                        target)
+        self.assertEqual(0, code, out)
+        self.assertEqual(0, check(target, *parts)[0], check(target, *parts)[1])
+        return target
+
+    def present(self, target):
+        return {name for name, files in COMBINED_FILES.items()
+                if all(os.path.isfile(os.path.join(target, f)) for f in files)}
+
+    def test_each_folder_comes_with_the_parts_that_need_it(self):
+        for parts, want in [
+            (("backend/go", "frontend/react-vite", "cli/go"), {"contract", "backend-frontend", "backend-cli"}),
+            (("backend/rust", "cli/rust"), {"contract", "backend-cli"}),
+            (("backend/typescript", "frontend/react-vite"), {"contract", "backend-frontend"}),
+            (("backend/java",), set()),
+            (("frontend/react-vite", "cli/go"), set()),
+            ((), set()),
+        ]:
+            with self.subTest(parts=parts):
+                target = self.make(*parts)
+                self.assertEqual(want, self.present(target))
+                for name, files in COMBINED_FILES.items():
+                    if name not in want:
+                        self.assertFalse(any(os.path.exists(os.path.join(target, f)) for f in files), name)
+
+    def test_the_jobs_are_required_and_the_rows_replace_the_placeholder(self):
+        target = self.make("backend/go", "frontend/react-vite", "cli/go")
+        names = [n for n in read(os.path.join(target, ".github/required-checks")).splitlines()
+                 if n and not n.startswith("#")]
+        self.assertEqual(["common", "backend", "frontend", "cli", "contract", "e2e-frontend", "e2e-cli"], names)
+        testing = read(os.path.join(target, "docs/testing/README.md"))
+        for row in ("| Contract (backend) |", "| End to end (frontend and backend) |",
+                    "| End to end (CLI and backend) |"):
+            self.assertIn(row, testing)
+        self.assertNotIn("| <End to end> |", testing)
+        self.assertIn("      - /.github/actions/backend-setup\n", read(os.path.join(target, ".github/dependabot.yml")))
+        for script in ("frontend/e2e-backend.sh", "cli/scripts/smoke-backend.sh", "backend/serve.sh"):
+            self.assertTrue(os.access(os.path.join(target, script), os.X_OK), script)
+        p = subprocess.run([sys.executable, "-I", "scripts/check_required_checks.py", "."], cwd=target, text=True,
+                           capture_output=True, check=False)
+        self.assertEqual(0, p.returncode, p.stdout + p.stderr)
+
+    def test_check_generated_names_a_missing_combined_file(self):
+        target = self.make("backend/go", "cli/go")
+        os.remove(os.path.join(target, "cli/scripts/smoke-backend.sh"))
+        code, out = check(target, "backend/go", "cli/go")
+        self.assertEqual(1, code, out)
+        self.assertIn("cli/scripts/smoke-backend.sh: missing for --part combined/backend-cli", out)
+
+    def test_every_backend_stack_serves_and_sets_up_the_same_way(self):
+        for stack in sorted(os.listdir(os.path.join(ROOT, "backend"))):
+            if not os.path.isdir(os.path.join(ROOT, "backend", stack)):
+                continue
+            with self.subTest(stack=stack):
+                serve = os.path.join(ROOT, "backend", stack, "serve.sh")
+                self.assertTrue(os.access(serve, os.X_OK), serve)
+                self.assertIn("build) build ;;", read(serve))
+                self.assertIn("run) run ;;", read(serve))
+                action = os.path.join(ROOT, "backend", stack, ".github/actions/backend-setup/action.yml")
+                self.assertIn("name: backend-setup", read(action))
+                self.assertIn("uses: ./.github/actions/backend-setup",
+                              read(os.path.join(ROOT, "backend", stack, ".github/workflows/backend.yml")))
+
+
+class PullRequestWorkflowsTest(unittest.TestCase):
+    def test_no_pull_request_workflow_reads_a_repository_variable(self):
+        # A PR check built from a repository variable would test a deployment, not the change (spec 007).
+        found = []
+        for folder, _, names in os.walk(ROOT):
+            if "/.git" in folder or "node_modules" in folder:
+                continue
+            for name in names:
+                path = os.path.join(folder, name)
+                if folder.endswith(os.path.join(".github", "workflows")) and name.endswith(".yml") \
+                        and "vars." in read(path):
+                    found.append(os.path.relpath(path, ROOT))
+        self.assertEqual([], found)
+
+
+class RemoveTheSampleTest(unittest.TestCase):
+    """Every stack's README lists where its sample lives; each listed path must exist in a generated project."""
+    PROJECTS = (("backend/go", "frontend/react-vite", "cli/go"),
+                ("backend/java", "frontend/react-vite", "cli/rust"),
+                ("backend/typescript", "frontend/react-vite", "cli/java-graalvm"),
+                ("backend/rust", "cli/go"))
+
+    @staticmethod
+    def listed_paths(readme):
+        text = read(readme)
+        if "\n## Remove the sample\n" not in text:
+            return None
+        section = text.split("\n## Remove the sample\n", 1)[1].split("\n## ", 1)[0]
+        rows = [line for line in section.splitlines() if line.startswith("| `")]
+        return [p for row in rows for p in re.findall(r"`([^`]+)`", row.split("|")[1])]
+
+    def test_every_listed_place_exists(self):
+        covered = set()
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, parts in enumerate(self.PROJECTS):
+                target = os.path.join(tmp, str(i))
+                code, out = run("--name", "Demo", *[a for p in parts for a in ("--part", p)], target)
+                self.assertEqual(0, code, out)
+                for part in parts:
+                    paths = self.listed_paths(os.path.join(target, part.split("/")[0], "README.md"))
+                    self.assertTrue(paths, f"{part}: README.md has no 'Remove the sample' table")
+                    for path in paths:
+                        self.assertTrue(os.path.exists(os.path.join(target, path)), f"{part}: {path}")
+                    covered.add(part)
+        every = {f"{k}/{s}" for k in ("backend", "frontend", "cli") for s in os.listdir(os.path.join(ROOT, k))
+                 if os.path.isfile(os.path.join(ROOT, k, s, "README.md"))}
+        self.assertEqual(every, covered)
