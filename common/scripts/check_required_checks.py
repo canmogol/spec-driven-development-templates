@@ -3,8 +3,9 @@
 
 Branch protection (`scripts/protect_branch.py`) requires every name in that file. A name GitHub never reports keeps
 every pull request waiting, so each name must be a job's `name:` (or its id, when it has no name) in a workflow under
-`.github/workflows/` that runs on `pull_request` without a `paths:` or `paths-ignore:` filter under `on.pull_request`. Job names built from
-`${{ }}` expressions are skipped: their checks carry the expanded name.
+`.github/workflows/` that runs on `pull_request` with no `paths:` or `paths-ignore:` under `on.pull_request` (a
+step's `paths:` or a `push:` filter doesn't count). Job names built from `${{ }}` expressions are skipped: their
+checks carry the expanded name.
 
 Usage: python3 -I scripts/check_required_checks.py [ROOT]
 """
