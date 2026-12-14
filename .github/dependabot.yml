@@ -19,3 +19,39 @@ updates:
       npm-minor-patch:
         update-types: ["minor", "patch"]
         patterns: ["*"]
+  # The backend templates' own manifests; generated projects get backend/STACK/.github/dependabot.yml.
+  - package-ecosystem: maven
+    directory: /backend/java
+    schedule:
+      interval: weekly
+    groups:
+      maven-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /backend/go
+    schedule:
+      interval: weekly
+    groups:
+      gomod-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /backend/typescript
+    schedule:
+      interval: weekly
+    groups:
+      backend-npm-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+  - package-ecosystem: cargo
+    directory: /backend/rust
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
