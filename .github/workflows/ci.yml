@@ -48,6 +48,12 @@ jobs:
       - name: source name
         run: python3 -I scripts/check_source_name.py .
 
+      # The one required check, ci, needs every job here (D-032), and names a pull-request job.
+      - name: ci gate
+        run: |
+          python3 -I scripts/check_ci_gate.py lint .github/workflows/ci.yml
+          python3 -I common/scripts/check_required_checks.py .
+
       - name: action pins
         run: |
           python3 -I common/scripts/check_action_pins.py .
@@ -525,3 +531,26 @@ jobs:
         run: |
           python3 -I common/scripts/guard.py check-commits "$BASE" "$HEAD"
           printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 -I common/scripts/guard.py check-text -
+
+  # The one check branch protection requires (.github/required-checks, D-032): it runs after every job above, even
+  # when one fails, and passes only when each passed. attribution is skipped by design on pushes and Dependabot's
+  # pull requests; any other skipped, failed or cancelled job fails it. scripts/check_ci_gate.py lint (in the lint
+  # job) fails when a job is missing from needs.
+  ci:
+    name: ci
+    if: always()
+    needs: [lint, test, generate, cli, codeql, fullstack, combined, attribution]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      MAY_SKIP: attribution
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -I scripts/check_ci_gate.py results

@@ -29,6 +29,9 @@ project together. **The docs in this repo are the source of truth.**
    output passing `scripts/check_generated.py` and the generated project's own checks (Article V).
 4. Work on a branch `NNN-<slug>`; open a pull request to `master`. The lead merges it once every check passes and it
    is conflict-free (D-006). Never commit on `master`, never push to it, never force-push.
+5. Branch protection requires the `ci` job, which needs every other CI job (D-032): a new job goes into its `needs:`.
+   A developer turns protection on (`CONTRIBUTING.md`, Branch protection); an agent runs `protect_branch.py` only
+   with `--dry-run` or `--verify`.
 
 ## Placeholders
 

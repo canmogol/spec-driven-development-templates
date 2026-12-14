@@ -1,0 +1,4 @@
+# The checks that must pass before a pull request can merge into master, one job name per line.
+# common/scripts/protect_branch.py makes them required on GitHub (CONTRIBUTING.md, Branch protection). ci needs every
+# other job of .github/workflows/ci.yml, and scripts/check_ci_gate.py keeps it that way (D-032).
+ci

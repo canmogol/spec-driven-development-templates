@@ -19,6 +19,9 @@ Branch protection needs a public repository, or a private one on a paid GitHub p
 Usage:
   python3 -I scripts/protect_branch.py [--repo OWNER/REPO] [--branch BRANCH] [--approvals N] [--dry-run | --verify]
 
+In the templates repository itself, run as `common/scripts/protect_branch.py`, it protects `master` with the
+repository's own `.github/required-checks`.
+
 Without `--repo`, `gh` fills `{owner}/{repo}` from the current folder's GitHub remote. `--dry-run` prints the
 `gh api` calls and the request body and calls nothing. `--verify` only reads the branch's protection and exits 1
 when a rule above is missing (a required check, pull requests, admins, force pushes, deletion): the check behind
@@ -35,6 +38,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECKS_FILE = os.path.join(".github", "required-checks")
 DEFAULT_BRANCH = "{{DEFAULT_BRANCH}}"
+# Unfilled, as common/scripts/protect_branch.py in the templates repository itself: it protects that repository's
+# master with the root's .github/required-checks, not common/'s template of it (D-032).
+if DEFAULT_BRANCH.startswith("{" * 2) and os.path.basename(ROOT) == "common":
+    ROOT, DEFAULT_BRANCH = os.path.dirname(ROOT), "master"
 
 
 def required_checks(root):

@@ -42,6 +42,7 @@ Last updated: 2026-12-14
 | D-029 | A CLI exits 1 when any output can't be written, prints the usage on a usage error, and keeps its name in one place per stack | Accepted |
 | D-030 | The frontend's CI build calls its own origin; `connect-src` is `'self'` or one origin; dev and preview run on `127.0.0.1` with pinned ports | Accepted |
 | D-031 | The source project is named once, as a link, in the inventory; its name never appears in the templates, and a CI check enforces it | Accepted |
+| D-032 | This repository's branch protection requires one check, `ci`, a job that needs every other CI job; a lint keeps its `needs:` complete | Accepted |
 
 ---
 
@@ -467,6 +468,27 @@ appears in any file or path under `common/`, `backend/`, `frontend/`, `cli/` or 
 
 ---
 
+## D-032 — One required check, `ci`, for this repository
+
+**Decision.** `.github/required-checks` names `ci` alone. The `ci` job in `.github/workflows/ci.yml` runs
+`if: always()`, needs every other job, and passes only when each result is `success`; `skipped` passes only for the
+jobs in its `MAY_SKIP` list, today `attribution` (skipped by design on pushes and Dependabot's pull requests).
+`failure`, `cancelled` and any other skip fail it. `scripts/check_ci_gate.py lint`, in the `lint` job, fails when a
+job is missing from `ci`'s `needs:`, when `ci` lacks `if: always()`, or when `MAY_SKIP` names a job with no `if:`
+of its own. `common/scripts/protect_branch.py`, run unfilled from this repository, protects `master` with the
+root's file; a developer runs it (D-011).
+
+**Why.** Matrix jobs report expanded names (`generate (java)`), so requiring each by name breaks on every new
+entry; a job a gate doesn't need escapes it quietly. Without `if: always()` a failed job skips the gate, and branch
+protection counts a skipped check as passing.
+
+**Rejected.** Listing every job and matrix entry in `.github/required-checks` (drifts with the matrices); treating
+every `skipped` as a pass (a job skipped by a broken `if:` would pass unseen).
+
+**Source.** User request, 2026-12-14 (through the lead); spec 008.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -502,3 +524,4 @@ appears in any file or path under `common/`, `backend/`, `frontend/`, `cli/` or 
 | Q29 | When does a CLI exit 1, and where is its name? | Any failed write; one place per stack | Sets the CLI stacks | D-029 |
 | Q30 | Which API does the frontend's CI build call? | Its own origin, never a repository variable | Sets the frontend job | D-030 |
 | Q31 | May the source project's name appear in the templates? | No; the inventory links it once | Sets the inventory and a lint check | D-031 |
+| Q32 | Which checks does this repository's branch protection require? | `ci` alone, a gate that needs every job; only listed jobs may be skipped | Sets `ci.yml`, `.github/required-checks` and a lint check | D-032 |
