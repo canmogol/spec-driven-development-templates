@@ -17,6 +17,7 @@ Last updated: 2026-12-14
 | D-004 | Templates carry generic guards: no commits or pushes to the default branch, no attribution lines, lockfile and pin checks | Accepted |
 | D-005 | CI is GitHub Actions only, Linux only for now | Accepted |
 | D-006 | This repository works through branches and pull requests; the lead merges them | Accepted |
+| D-007 | The frontend template's Playwright browser checks run in CI on every PR, on Chromium | Accepted |
 
 ---
 
@@ -73,6 +74,18 @@ check passes. Nobody commits or pushes to `master`.
 
 **Source.** User, 2026-12-14.
 
+## D-007 — Frontend browser checks in CI
+
+**Decision.** `frontend/react-vite` runs its Playwright checks in CI on every pull request, against `vite preview` of
+the production build, on Chromium. WebKit and Firefox are a manual check before releases.
+
+**Why.** Browser problems are found by a tool on every change, not by a person remembering to look. One browser keeps
+the job short for a page with no engine-specific code.
+
+**Rejected.** Manual-only browser checks (the source project's rule); all three engines on every PR.
+
+**Source.** User, 2026-12-14 (browser checks in CI); spec 003 (Chromium only).
+
 ---
 
 ## Questions and answers
@@ -85,3 +98,4 @@ check passes. Nobody commits or pushes to `master`.
 | Q4 | Which guards come with every project? | Default branch, attribution, lockfiles, pins | Sets `common/` | D-004 |
 | Q5 | Which CI? | GitHub Actions, Linux only for now | Sets the workflows | D-005 |
 | Q6 | Who merges here? | The lead, after green CI | Sets this repo's process | D-006 |
+| Q7 | Do the frontend's browser checks run in CI? | Yes, on every PR; Chromium in CI | Sets the frontend job | D-007 |

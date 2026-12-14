@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks a project made by new-project.sh: every common file is there, every placeholder is filled, the git hooks are
-executable, CLAUDE.md is the one pointer line, and each chosen part has its folder.
+executable, CLAUDE.md is the one pointer line, and each chosen part has its folder, its stack's files and its
+workflows.
 
 Usage: python3 -I scripts/check_generated.py TARGET [--part TYPE/STACK]...
 """
@@ -9,7 +10,9 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache"}
+SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
+        "playwright-report", "coverage"}
+STACK_ONLY = {".github", "testing.md"}
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 POINTER = "Read and follow AGENTS.md.\n"
 
@@ -20,6 +23,24 @@ def common_files():
         dirs[:] = [d for d in dirs if d not in SKIP]
         for name in names:
             yield os.path.relpath(os.path.join(folder, name), base)
+
+
+def stack_files(part):
+    """(path in the project, path in the templates) for each file of a stack, as new-project.sh places them."""
+    kind = part.split("/")[0]
+    base = os.path.join(ROOT, part)
+    if not os.path.isdir(base) or sorted(n for n in os.listdir(base) if n not in SKIP) == ["README.md"]:
+        return
+    for folder, dirs, names in os.walk(base):
+        rel = os.path.relpath(folder, base)
+        dirs[:] = [d for d in dirs if d not in SKIP and not (rel == "." and d in STACK_ONLY)]
+        for name in names:
+            if not (rel == "." and name in STACK_ONLY):
+                yield os.path.normpath(os.path.join(kind, rel, name))
+    workflows = os.path.join(base, ".github", "workflows")
+    if os.path.isdir(workflows):
+        for name in os.listdir(workflows):
+            yield os.path.join(".github", "workflows", name)
 
 
 def problems(target, parts):
@@ -51,6 +72,9 @@ def problems(target, parts):
         kind = part.split("/")[0]
         if not os.path.isfile(os.path.join(target, kind, "README.md")):
             found.append(f"{kind}/README.md: missing for --part {part}")
+        for rel in sorted(stack_files(part)):
+            if not os.path.isfile(os.path.join(target, rel)):
+                found.append(f"{rel}: missing for --part {part}")
     return found
 
 
