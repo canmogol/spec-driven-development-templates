@@ -6,12 +6,13 @@
 set -eu
 cd "$(dirname "$0")"
 
-# The wrapper downloads Maven on first use; Maven Central sometimes refuses a runner (429), so try three times.
-attempt=1
+# The wrapper downloads Maven on first use (CI caches it); Maven Central sometimes refuses a runner (429), so try four
+# times, waiting 15, 30 and 60 seconds between tries.
+pause=15
 until ./mvnw --quiet --version >/dev/null; do
-  [ "$attempt" -lt 3 ] || exit 1
-  attempt=$((attempt + 1))
-  sleep 15
+  [ "$pause" -le 60 ] || exit 1
+  sleep "$pause"
+  pause=$((pause * 2))
 done
 
 ./mvnw --batch-mode verify
