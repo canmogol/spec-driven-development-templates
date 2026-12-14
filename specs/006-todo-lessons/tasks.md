@@ -28,7 +28,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T015 Every stack's generated project checked locally (AC-04, AC-05, AC-06, AC-09, AC-12)
 
 ## Group 5 — Finish
-- [ ] T016 CI green (AC-01 to AC-12)
+- [x] T016 CI green (AC-01 to AC-12)
 
 ## Traceability
 

@@ -53,7 +53,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-14
   `vite preview`
 - [x] Every generated project's own checks (shellcheck, actionlint, ruff, script tests, pins, lockfiles, specs,
   required checks, placeholders) for the CI matrix's part sets
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 
