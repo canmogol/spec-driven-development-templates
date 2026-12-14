@@ -1,0 +1,87 @@
+# Spec-driven development templates — Decisions
+
+Decision log. Each entry records what was decided, why, and what was rejected.
+Status values: **Accepted**, **Proposed**, **Open**.
+
+Last updated: 2026-12-14
+
+---
+
+## Decision index
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| D-001 | Stacks: backend in Java, Go, TypeScript on Node and Rust; frontend TypeScript + React + Vite; CLI in Java on GraalVM Native Image, Go and Rust | Accepted |
+| D-002 | A generated project keeps its parts in `backend/`, `frontend/` and `cli/` of one repository, one stack per type | Accepted |
+| D-003 | Agent instructions live in a neutral `AGENTS.md` with the spec flow written out; `CLAUDE.md` is one line pointing to it | Accepted |
+| D-004 | Templates carry generic guards: no commits or pushes to the default branch, no attribution lines, lockfile and pin checks | Accepted |
+| D-005 | CI is GitHub Actions only, Linux only for now | Accepted |
+| D-006 | This repository works through branches and pull requests; the lead merges them | Accepted |
+
+---
+
+## D-001 — Stacks
+
+**Decision.** Backend templates for Java, Go, TypeScript on Node and Rust; one frontend template, TypeScript + React +
+Vite; CLI templates for Java on GraalVM Native Image, Go (one static binary) and Rust.
+
+**Why.** They cover the languages the first projects will use, and each ships a CLI as one binary.
+
+**Source.** User, 2026-12-14.
+
+## D-002 — One repository, one folder per type
+
+**Decision.** `scripts/new-project.sh` copies `common/` and, per chosen type, one stack's files into `backend/`,
+`frontend/` or `cli/`. Two stacks of one type are refused.
+
+**Why.** The first project, a To Do app, has a web frontend, a server and a CLI in one repository.
+
+**Source.** User, 2026-12-14.
+
+## D-003 — Neutral agent instructions
+
+**Decision.** `AGENTS.md` holds the instructions and the spec flow, written out step by step, with no dependency on a
+plugin. `CLAUDE.md` holds exactly one line, `Read and follow AGENTS.md.`
+
+**Why.** Any agent or person can follow the flow from the repository alone.
+
+**Rejected.** Shipping the flow as a plugin; duplicating instructions in several files.
+
+**Source.** User, 2026-12-14.
+
+## D-004 — Generic guards
+
+**Decision.** `common/scripts/guard.py` refuses commits on the default branch (but a new repository's first), pushes
+to it, force pushes, `--no-verify`, turning the hooks off, `--admin` merges and attribution lines. It runs from git
+hooks (`.githooks/`), from an agent's pre-tool hook (`scripts/agent-settings.json`) and in CI. `check_lockfiles.py`
+and `check_action_pins.py` run in CI and the pre-commit hook.
+
+**Why.** Rules that a tool checks don't depend on a reviewer noticing.
+
+**Source.** User, 2026-12-14.
+
+## D-005 — GitHub Actions on Linux
+
+**Decision.** Templates ship GitHub Actions workflows on `ubuntu-24.04` only. macOS and Windows come later.
+
+**Source.** User, 2026-12-14.
+
+## D-006 — Branches and PRs; the lead merges
+
+**Decision.** Every change is a branch (`NNN-<slug>`) and a pull request to `master`; the lead merges it once every
+check passes. Nobody commits or pushes to `master`.
+
+**Source.** User, 2026-12-14.
+
+---
+
+## Questions and answers
+
+| # | Question | Answer | Why it mattered | Decision |
+| --- | --- | --- | --- | --- |
+| Q1 | Which stacks? | Backend Java, Go, TypeScript, Rust; frontend React + Vite; CLI Java GraalVM, Go, Rust | Sets the template folders | D-001 |
+| Q2 | One repository or several for a project with three parts? | One, with `backend/`, `frontend/`, `cli/` | Sets the generator's layout | D-002 |
+| Q3 | Where do agent instructions live? | `AGENTS.md`; `CLAUDE.md` points to it | Keeps the process tool-neutral | D-003 |
+| Q4 | Which guards come with every project? | Default branch, attribution, lockfiles, pins | Sets `common/` | D-004 |
+| Q5 | Which CI? | GitHub Actions, Linux only for now | Sets the workflows | D-005 |
+| Q6 | Who merges here? | The lead, after green CI | Sets this repo's process | D-006 |
