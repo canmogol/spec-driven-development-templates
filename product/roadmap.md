@@ -13,6 +13,7 @@ Last updated: 2026-12-14
 - [x] `common/`: the spec flow, `product/` skeletons, spec template, testing index, threat model, PR template, Dependabot, CI, checks and guards, each script tested
 - [x] Layout for `backend/`, `frontend/` and `cli/` stacks, and `scripts/new-project.sh`
 - [x] CI that lints, tests and generates a project and checks it
+- [x] One `ci` check that needs every CI job, required on `master` by branch protection (spec `../specs/008-ci-summary-check/`)
 
 Spec: `../specs/001-process-core/`
 

@@ -1,6 +1,7 @@
 """Cases for scripts/protect_branch.py, run against a stand-in `gh` that records its arguments and input."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -120,6 +121,23 @@ class ProtectBranchTest(unittest.TestCase):
         self.assertIn("names no checks", out)
         os.remove(os.path.join(self.project, ".github", "required-checks"))
         self.assertEqual(2, self.run_it("--branch", "master")[0])
+        self.assertEqual([], self.calls())
+
+    def test_unfilled_in_the_templates_repository_it_protects_master_with_the_root_checks(self):
+        templates = os.path.join(self.tmp, "templates")
+        write_tree(templates, {".github/required-checks": "# the gate\nci\n",
+                               "common/.github/required-checks": "common\n"})
+        # Unfilled, as in the templates; a generated project's copy has its branch filled in.
+        with open(os.path.join(SCRIPTS, "protect_branch.py"), encoding="utf-8") as f:
+            unfilled = re.sub(r'^DEFAULT_BRANCH = ".*"$', 'DEFAULT_BRANCH = "' + "{" * 2 + "DEFAULT_BRANCH" + "}" * 2
+                              + '"', f.read(), count=1, flags=re.MULTILINE)
+        write_tree(templates, {"common/scripts/protect_branch.py": unfilled})
+        p = subprocess.run([sys.executable, "-I", os.path.join(templates, "common", "scripts", "protect_branch.py"),
+                            "--dry-run"], capture_output=True, text=True, check=False, env=self.env)
+        self.assertEqual(0, p.returncode, p.stdout + p.stderr)
+        self.assertIn("'repos/{owner}/{repo}/branches/master/protection'", p.stdout)
+        self.assertIn('"context": "ci"', p.stdout)
+        self.assertNotIn('"context": "common"', p.stdout)
         self.assertEqual([], self.calls())
 
     def test_the_header_says_a_developer_runs_it(self):

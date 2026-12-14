@@ -46,11 +46,26 @@ ruff check scripts common/scripts
 | `cli` | A generated CLI (per stack) whose `cli/check.sh` (its checks, tests, build, smoke run and release pieces) fails |
 | `fullstack` | The templates applied with `--into` to a repository with a README, LICENSE and `.gitignore`, then the Go backend and the built frontend run together: `/health` and `/api` through `vite preview`'s proxy to `127.0.0.1:8080` |
 | `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
-| `attribution` | An attribution line in the PR's commits, title or body |
+| `combined` | A generated project's contract replay, browser checks or CLI run against the real backend, per backend stack |
+| `attribution` | An attribution line in the PR's commits, title or body; skipped on pushes and Dependabot's pull requests |
+| `ci` | Any job above that didn't pass (`attribution` may be skipped); the lint job fails when a job is missing from its `needs:` (`scripts/check_ci_gate.py`, D-032) |
+
+Branch protection requires `ci` alone (`.github/required-checks`), so a new job counts once `ci` needs it.
 
 The `toolchains` workflow runs nightly, never on pull requests: `common/scripts/check_toolchains.py` on every stack.
 
 Pinned actions: see `common/CONTRIBUTING.md` (Pinned actions) for how to find a release's commit SHA.
+
+## Branch protection
+
+A developer turns it on for `master`, never an agent (D-011), with the same script generated projects get. From an
+up-to-date clone, with `gh` signed in as a repository admin:
+
+1. `git pull --ff-only` on `master`.
+2. `python3 -I common/scripts/protect_branch.py --dry-run`: prints the `gh api` calls; the body must require `ci`
+   alone, a pull request, admins held to the rules, no force pushes and no deletion.
+3. `python3 -I common/scripts/protect_branch.py`: sets it and prints what GitHub now has.
+4. `python3 -I common/scripts/protect_branch.py --verify`: exits 0 with `master is protected; checks: ci`.
 
 ## Keeping the stacks current
 
