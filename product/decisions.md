@@ -34,6 +34,14 @@ Last updated: 2026-12-14
 | D-021 | One layout for every stack: `TYPE.yml`, `TYPE-codeql.yml`, `TYPE-nightly.yml`, `TYPE/check.sh`, and table fragments for the testing index, threat model and tech stack | Accepted |
 | D-022 | The toolchain check compares Maven within its pinned major line (amends D-014) | Accepted |
 | D-023 | Phase 0 items are checkable: `protect_branch.py --verify` is read-only and open to agents (amends D-011); the agent hook is a developer's step | Accepted |
+| D-024 | The Go backend answers every request in JSON: a `route` type (405 with `Allow`), a JSON 404 catch-all and a clean-path check | Accepted |
+| D-025 | Go architecture tests walk the whole module, with per-folder rules and bans, and a test that proves each rule kind fires | Accepted |
+| D-026 | Spec statuses are `Draft`, `Ready`, `In progress` and `Done`; `check_specs.py` refuses any other | Accepted |
+| D-027 | Go settings are read through a lookup that tells unset from empty; the Go CLI's `Run` takes it from the start | Accepted |
+| D-028 | Parts that work together get `combined/` files: contract examples replayed against the real backend, the page and the CLI run against it, through `backend/serve.sh` and `backend-setup` | Accepted |
+| D-029 | A CLI exits 1 when any output can't be written, prints the usage on a usage error, and keeps its name in one place per stack | Accepted |
+| D-030 | The frontend's CI build calls its own origin; `connect-src` is `'self'` or one origin; dev and preview run on `127.0.0.1` with pinned ports | Accepted |
+| D-031 | The source project is named once, as a link, in the inventory; its name never appears in the templates, and a CI check enforces it | Accepted |
 
 ---
 
@@ -344,6 +352,121 @@ project.
 
 ---
 
+## D-024 — JSON for every answer of the Go backend
+
+**Decision.** The Go backend registers paths with `mux.Handle(path, route{...})`: a method the path doesn't take is
+405 with `Allow` in the error shape, an unknown path is the JSON 404 of a `/` catch-all, and a path that isn't in
+clean form (`/api//hello`) is 404 before `ServeMux` can redirect. The other backends keep their frameworks' answers.
+
+**Why.** `"GET /path"` patterns answer 405, 404 and redirects in plain text, so every API with an error shape had to
+rewrite the routing the sample taught.
+
+**Rejected.** A router dependency (the stack is plain `net/http`, D-008).
+
+**Source.** The To Do app's template feedback (item 24); spec 007.
+
+---
+
+## D-025 — Architecture tests that cover the module and prove they fire
+
+**Decision.** The Go backend's architecture test has two rule kinds, "only in package X" and bans ("package X imports
+none of Y"), each with a test on a file that breaks it. The Go CLI's test walks every Go file of the module, `main.go`
+and new packages included, with per-folder rules (network only in `internal/apiclient`, `os.Exit` and the environment
+only in `main.go`) and a table of violations it must catch.
+
+**Why.** A test that reads only its own folder misses new packages, and one with no failing case may never fire.
+
+**Rejected.** An external linter for layering (another tool to pin for a rule a page of Go can check).
+
+**Source.** The To Do app's template feedback (items 25, 32); spec 007.
+
+---
+
+## D-026 — Four spec statuses
+
+**Decision.** A spec's status is `Draft` (spec round under way), `Ready` (spec round done, questions answered, no plan
+yet), `In progress` or `Done`. `Ready` is checked like `Draft` (only `spec.md` needed); any other value fails.
+
+**Why.** A lead who asks for specs ahead needs a status between the spec round and the plan, and a typo (`Dnoe`)
+passed every check.
+
+**Source.** The To Do app's template feedback (item 26); spec 007. Amends D-020.
+
+---
+
+## D-027 — Settings that tell unset from empty
+
+**Decision.** The Go backend's `config.Load` takes a lookup (`os.LookupEnv`): an unset setting takes its default, one
+set but empty is refused. The Go CLI's `Run` takes the same lookup from the start; only `main.go` reads the process
+environment. TypeScript, Rust and Java already tell the two apart (an optional value; clap's and picocli's own
+environment defaults).
+
+**Why.** With `getenv`, an empty value can't mean "empty list", and the first setting a CLI reads changed `Run`'s
+signature and every test.
+
+**Source.** The To Do app's template feedback (items 28, 33); spec 007.
+
+---
+
+## D-028 — Files for parts that work together
+
+**Decision.** `combined/NAME/` folders are added when a project has the parts they join: `contract` (a backend and a
+frontend or a CLI: `contract/examples/`, `scripts/backend.py` and the `contract` job, which replays every example
+against a new real backend), `backend-frontend` (the browser checks against the real backend behind the preview
+proxy, `e2e-frontend`) and `backend-cli` (the built CLI against the real backend, `e2e-cli`). Every backend stack
+starts the same way (`backend/serve.sh build` and `run`, on `HOST` and `PORT`) and installs its toolchain with
+`.github/actions/backend-setup`, so these files work with any backend. The frontend's own job keeps its stand-in.
+
+**Why.** The page and the API, or the CLI and the API, never ran together before Phase 4, and the To Do app's
+replay test and smoke script worked only because both parts were Go.
+
+**Rejected.** One replay test per backend language (four harnesses for one format; the replay is HTTP, so one
+standard-library script covers every stack); OpenAPI in the template (it comes with the first real endpoint).
+
+**Source.** The To Do app's template feedback (items 30, 36, 37); spec 007.
+
+---
+
+## D-029 — CLI output, usage and name
+
+**Decision.** Every CLI stack exits 1 when its output can't be written, `--help` and `--version` included (the Go
+stack records stdout's first error; Rust checks clap's print), and prints the failing command's usage after a usage
+error; `smoke.sh` checks both on the binary. The program's name has one place per stack (`main.go`'s `const name`,
+Cargo's package name, pom.xml's `cli.name`) that `scripts/name.sh` reads for the scripts; the release job writes it
+into the published `install.sh`.
+
+**Why.** cobra answered 0 and 2 for failed writes of `--help` and `--version`; renaming the binary touched nine places.
+
+**Source.** The To Do app's template feedback (items 31, 34, 35); spec 007.
+
+---
+
+## D-030 — The frontend's build, policy and servers in CI
+
+**Decision.** The frontend job builds with `VITE_API_URL` empty (its own origin), never from a repository variable;
+a deploy workflow sets its own. `check-dist` requires `connect-src` to be `'self'` or exactly one http(s) origin.
+The dev and preview servers run on `127.0.0.1` with pinned ports and `strictPort`; a test checks them and that the
+docs name no other host.
+
+**Why.** A repository variable would point the browser checks at a deployment; a wide `connect-src` passed the
+dist check; a busy port moved the page to another origin quietly.
+
+**Source.** The To Do app's template feedback (items 38, 39, 40); spec 007.
+
+---
+
+## D-031 — The source project's name stays out of the templates
+
+**Decision.** `docs/inventory.md` names the source project once, at the top, as a link; elsewhere it is "the source
+project", and the bucket of items that don't transfer is `Source-only`. `scripts/check_source_name.py`, in the lint job, fails when the name
+appears in any file or path under `common/`, `backend/`, `frontend/`, `cli/` or `combined/`.
+
+**Why.** Nothing of the source project belongs in a generated project; a check keeps it that way.
+
+**Source.** User decision, 2026-12-14 (through the lead); spec 007.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -371,3 +494,11 @@ project.
 | Q21 | One file layout for every stack? | Yes: three workflows, one `check.sh`, table fragments | Sets the stacks and the generator | D-021 |
 | Q22 | Maven 4 the night it ships: fail or not? | Not: compare within the pinned major line | Sets `check_toolchains.py` | D-022 |
 | Q23 | How does Phase 0 close? | Items a tool checks; `--verify` for branch protection | Sets the roadmap template and the guard | D-023 |
+| Q24 | How does the Go backend answer a wrong method or path? | JSON, through a `route` type and a catch-all | Sets the Go backend's routing | D-024 |
+| Q25 | What must an architecture test cover? | The whole module, both rule kinds, with failing cases | Sets the Go tests | D-025 |
+| Q26 | A status between the spec round and the plan? | `Ready`; unknown statuses fail | Sets `check_specs.py` | D-026 |
+| Q27 | Can a setting be set to empty on purpose? | Yes: a lookup tells unset from empty | Sets the Go settings and `Run` | D-027 |
+| Q28 | How do the parts get tested together before Phase 4? | `combined/` files: contract replay, browser checks and CLI against the real backend | Sets the generator and three jobs | D-028 |
+| Q29 | When does a CLI exit 1, and where is its name? | Any failed write; one place per stack | Sets the CLI stacks | D-029 |
+| Q30 | Which API does the frontend's CI build call? | Its own origin, never a repository variable | Sets the frontend job | D-030 |
+| Q31 | May the source project's name appear in the templates? | No; the inventory links it once | Sets the inventory and a lint check | D-031 |

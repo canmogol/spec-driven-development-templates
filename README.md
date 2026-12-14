@@ -12,6 +12,7 @@ verify it, and tools find the problems before a reviewer does.
 | `backend/{java,go,typescript,rust}/` | Backend stacks: Spring Boot, `net/http`, Hono, axum |
 | `frontend/react-vite/` | Frontend stack: TypeScript, React, Vite, Vitest, Playwright browser checks in CI |
 | `cli/{java-graalvm,go,rust}/` | CLI stacks: picocli on GraalVM Native Image, cobra, clap |
+| `combined/` | Files for parts that work together: the API contract and its replay, the browser checks and the CLI against the real backend |
 | `scripts/new-project.sh` | Puts `common/` and the chosen stacks together into a new folder |
 | `docs/inventory.md` | Where every template item comes from |
 | `product/`, `specs/` | This repository's own process |
@@ -55,6 +56,7 @@ verify it, and tools find the problems before a reviewer does.
 | Frontend: format, lint, types, unit and browser tests, CSP and bundle budget, npm audit, CodeQL | CI `frontend` jobs |
 | Backend: format, lint, types or `-Werror`, unit, HTTP and architecture tests; vulnerability scan, fuzz or mutation nightly; CodeQL | CI `backend` jobs |
 | CLI: format, lint, `-Werror` or clippy, tests on the built binary, release pieces; vulnerability scan; fuzz or mutation nightly; CodeQL | CI `cli` jobs |
+| With a backend and a client: the contract examples replayed against the real backend; the page and the CLI run against it | CI `contract`, `e2e-frontend`, `e2e-cli` jobs |
 | Required checks name real pull-request jobs | CI |
 | `<Placeholders>` left in the docs: warnings, errors once Phase 0 is ticked | CI |
 | Toolchain pins (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) not older than the newest stable release (Maven: of its major line) | Nightly `toolchains` workflow |
