@@ -1,0 +1,12 @@
+# Weekly updates for the actions pinned here and in the composite actions; Dependabot moves each SHA and its comment.
+# common/.github/workflows/ci.yml uses the same pins; keep them in step by hand (CONTRIBUTING.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
