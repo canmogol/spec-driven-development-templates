@@ -39,20 +39,37 @@ Files under `common/` and the stacks may use these; `new-project.sh` fills them 
 | `{{PROJECT_NAME}}` | `--name` |
 | `{{PROJECT_SLUG}}` | `--slug`, or the name in lower case joined by `-` |
 | `{{PROJECT_DESCRIPTION}}` | `--description` |
-| `{{DEFAULT_BRANCH}}` | `--default-branch` (`master` unless given) |
+| `{{DEFAULT_BRANCH}}` | `--default-branch` (`master` unless given; with `--into`, the repository's current branch) |
 | `{{MERGE}}` | `--merge`: `agent` (default) or `person`, who merges green PRs |
+| `{{REPO}}` | `--repo OWNER/NAME`; with `--into`, the GitHub `origin` remote; else `OWNER/<slug>` (install URLs, Go module paths) |
+| `{{CLI_NAME}}` | `--cli-name`, or the slug without dashes: the CLI's command and binary |
 | `{{DATE}}` | Today, `YYYY-MM-DD` |
 | `{{PARTS_LIST}}` | `backend/java, cli/go`, or "no parts yet" |
-| `{{PARTS_TABLE}}` | Table rows, one per part (README layout and tech stack) |
+| `{{PARTS_TABLE}}` | Table rows, one per part, with the stack's display name (README layout and tech stack) |
+| `{{PARTS_CHECKS}}` | Table rows, one per part: its `TYPE/check.sh` (`CONTRIBUTING.md`) |
+
+`new-project.sh --into EXISTING` applies the templates to a repository that already exists (made on GitHub with a
+README, LICENSE and `.gitignore`, then cloned): LICENSE and other files are kept, `README.md` is replaced (the old one
+stays in git history), `.gitignore` lines are merged, and any other path that both have refuses the run before
+anything is written. The rules are in `scripts/new_project.py`'s docstring.
 
 ## Stack folders
 
 `scripts/new_project.py` places a stack's files (its docstring has the table): workflows to the project's
 `.github/workflows/`, `.github/dependabot.yml` entries and `.github/required-checks` names appended to the project's,
-`testing.md` rows merged into `docs/testing/README.md`, the rest (its `README.md` included) to `TYPE/`. A part's CI job
-is named after its type (`backend`) and listed in its `.github/required-checks`, so `scripts/protect_branch.py`
-requires it. A backend's checks run from one script, `check.sh`, which the project's workflow and this repository's CI
-both call.
+`testing.md`, `threat-model.md` and `tech-stack.md` rows merged into the project's testing index, threat model and
+tech stack, the rest (its `README.md` included) to `TYPE/`. Every stack keeps these conventions:
+
+| What | Convention |
+| --- | --- |
+| Workflows | `TYPE.yml` (pull-request checks), `TYPE-codeql.yml` (CodeQL), `TYPE-nightly.yml` (scheduled checks); `cli-release.yml` too for a CLI |
+| Required check | The PR job is named after its type (`backend`) and listed in the stack's `.github/required-checks`, so `scripts/protect_branch.py` requires it |
+| One check script | `TYPE/check.sh` runs everything the PR job runs; the job and this repository's CI both call it |
+| Default address | A backend listens on `127.0.0.1:8080`, set by `HOST` and `PORT`; the frontend's dev and preview servers proxy `/health` and `/api` there |
+| Display name | The parenthesis at the end of the README's first line, `# {{PROJECT_NAME}} — Backend (Go, net/http)` |
+| Dependabot groups | Named after the part: `backend-go`, `frontend-npm`, `cli-cargo` |
+| Testing rows | Tests rows are `Layer (part)`: `Unit (backend)`, `Binary (CLI)`; rows shared by a type's stacks say nothing stack-specific |
+| Threat rows | `T-NN` as the ID; the generator numbers them after the common ones |
 
 ## Rules
 

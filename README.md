@@ -23,15 +23,21 @@ verify it, and tools find the problems before a reviewer does.
 
    ```sh
    scripts/new-project.sh --name "To Do" --description "A to-do list with a web app, a server and a CLI." \
-     --part backend/go --part frontend/react-vite --part cli/rust --git ../todo
+     --repo OWNER/todo --cli-name todo --part backend/go --part frontend/react-vite --part cli/rust --git ../todo
    ```
 
    Types are `backend`, `frontend` and `cli`, one stack each. The target must be new or empty. The default branch
    is `master` (`--default-branch` to change it); `--merge person` makes a person merge green PRs instead of the
-   agent.
+   agent. `--repo` fills install URLs and Go module paths; `--cli-name` names the CLI's command (default: the slug
+   without dashes).
+
+   For a repository that already exists (made on GitHub with a README, LICENSE and `.gitignore`, then cloned), use
+   `--into ../todo` instead of a target folder: LICENSE is kept, README replaced, `.gitignore` merged, the default
+   branch and `--repo` come from the clone, and any other file both have stops the run before anything is written.
 3. In the new folder: read `AGENTS.md`, fill in `product/mission.md`, `product/user-stories.md` and Phase 1 of
    `product/roadmap.md`, and make the first commit.
-4. If your coding agent runs pre-tool hooks, merge `scripts/agent-settings.json` into its project settings.
+4. If your coding agent runs pre-tool hooks, a developer copies `scripts/agent-settings.json` into the agent's own
+   project settings (not committed; an agent never edits its own settings).
 5. Push to a new GitHub repository. Then a developer, never an agent, turns on branch protection:
    `python3 -I scripts/protect_branch.py` (`--dry-run` first to see the `gh api` calls). It requires a pull request
    and every check in `.github/required-checks`, and refuses force pushes and deleting the branch.
@@ -44,19 +50,21 @@ verify it, and tools find the problems before a reviewer does.
 | No attribution lines in commits and PRs | Git hooks, agent hook, CI |
 | Every manifest has a lockfile; no floating versions | Pre-commit hook, CI |
 | Every action pinned to a commit SHA | CI |
-| Every acceptance criterion traced to a task; every constitution article answered | CI |
+| Every acceptance criterion traced to a task; every constitution article answered `Yes`, `—` or `Exception (...)` past Draft | CI |
 | shellcheck, actionlint, ruff | CI |
 | Frontend: format, lint, types, unit and browser tests, CSP and bundle budget, npm audit, CodeQL | CI `frontend` jobs |
 | Backend: format, lint, types or `-Werror`, unit, HTTP and architecture tests; vulnerability scan, fuzz or mutation nightly; CodeQL | CI `backend` jobs |
 | CLI: format, lint, `-Werror` or clippy, tests on the built binary, release pieces; vulnerability scan; fuzz or mutation nightly; CodeQL | CI `cli` jobs |
 | Required checks name real pull-request jobs | CI |
-| Toolchain pins (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) not older than the newest stable release | Nightly `toolchains` workflow |
+| `<Placeholders>` left in the docs: warnings, errors once Phase 0 is ticked | CI |
+| Toolchain pins (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) not older than the newest stable release (Maven: of its major line) | Nightly `toolchains` workflow |
 | A pull request and the required checks before a merge | GitHub branch protection |
 
 ## Keeping the stacks current
 
-Dependabot can't read the CLI stacks' Go, Cargo and Maven manifests (they hold placeholders), and it moves no
-toolchain pin, so those are updated by hand; the nightly `toolchains` workflow (`common/scripts/check_toolchains.py`)
+Dependabot can't read the CLI stacks' Go, Cargo and Maven manifests or the Go backend's `go.mod` (they hold
+placeholders), and it moves no toolchain pin, so those are updated by hand; govulncheck on every generated Go
+project's PR flags a vulnerable module; the nightly `toolchains` workflow (`common/scripts/check_toolchains.py`)
 is the signal that one is behind. Generated projects get the same nightly check. See `CONTRIBUTING.md`.
 
 ## License

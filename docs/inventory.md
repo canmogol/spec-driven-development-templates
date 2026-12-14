@@ -16,11 +16,11 @@ Last updated: 2026-12-14
 
 | Bucket | Items |
 | --- | --- |
-| common | 92 |
-| type | 38 |
-| stack | 56 |
+| common | 107 |
+| type | 41 |
+| stack | 58 |
 | JHarness-only | 25 |
-| **All** | **211** |
+| **All** | **231** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -302,3 +302,30 @@ New items from the first review of the stacks.
 | A nightly check that pinned toolchains (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) aren't behind the newest stable release | common | Done: `common/scripts/check_toolchains.py`, `common/.github/workflows/toolchains.yml` (D-014) |
 | Each stack's CodeQL job run on its generated project in the templates' CI, nothing uploaded | common | Done: `codeql` job in `.github/workflows/ci.yml`, `scripts/codeql_job.py` (D-015) |
 | Hand-kept manifests and toolchains documented, with the nightly check as the signal | common | Done: `README.md`, `CONTRIBUTING.md` (D-014) |
+
+## 13. Lessons from the To Do app (spec 006)
+
+New items from the To Do app's template feedback (items 3 to 23), each triaged in `../specs/006-todo-lessons/spec.md`.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| `--into EXISTING`: apply the templates to a repository made on GitHub (LICENSE kept, README replaced, `.gitignore` merged, other clashes refused, branch and repository read from the clone) | common | Done: `scripts/new_project.py`, the `fullstack` CI job (D-016) |
+| "Next:" output that prints the `--into` decisions and asks for a LICENSE when there is none | common | Done: `scripts/new_project.py` (D-016) |
+| A `--license` option | common | Left out: choosing a license is the owner's call; GitHub offers one when the repository is made, and `--into` keeps it (D-016) |
+| `--repo OWNER/NAME` and `--cli-name` placeholders: install URLs, `github.com/OWNER/NAME/TYPE` Go module paths, the CLI's command | common | Done: `{{REPO}}`, `{{CLI_NAME}}` in the stacks (D-017) |
+| The frontend calls its own origin; the dev and preview servers proxy `/health` and `/api` to the backend; the CSP is `connect-src 'self'` | type: frontend | Done: `frontend/react-vite/vite.config.ts`, `src/config.ts`, a browser check through the proxy, the `fullstack` CI job (D-018) |
+| Backends listen on `127.0.0.1` by default, with a range-checked `HOST` setting | type: backend | Done: each backend's settings and tests (D-019) |
+| A `Draft` spec with only `spec.md`; Pass only `Yes`, `—` or `Exception (...)` past Draft; a Draft on the default branch resumed by creating its branch | common | Done: `common/scripts/check_specs.py`, `common/AGENTS.md` (D-020) |
+| One workflow layout (`TYPE.yml`, `TYPE-codeql.yml`, `TYPE-nightly.yml`) and one `TYPE/check.sh` per part, listed in `CONTRIBUTING.md` | common | Done: `frontend/react-vite/check.sh`, `cli/_shared/check.sh`, the split workflows, `{{PARTS_CHECKS}}` (D-021) |
+| Stack fragments for the threat model and the tech stack, merged like the testing rows; placeholder rows dropped from a table a part fills; threat IDs numbered | common | Done: `scripts/new_project.py`, each stack's `threat-model.md` and `tech-stack.md` (D-021) |
+| A stack's display name in the README layout and the tech stack ("Go, net/http") | common | Done: the stack README's first line (D-021) |
+| Leftover-placeholder detection: none in a part's Markdown or in a table a part fills | common | Done: `scripts/check_generated.py` (D-021) |
+| `scripts/check_placeholders.py`: `<Placeholders>` left in the docs, warnings until Phase 0 is ticked, errors after | common | Done: `common/scripts/`, the common CI job (D-021) |
+| Testing rows named `Layer (part)`, one API-contract row owned by the backend | common | Done: every stack's `testing.md` (D-021) |
+| Dependabot groups named after the part; composite actions listed in the root github-actions entry | common | Done: the stacks' `dependabot.yml`, `scripts/new_project.py` (D-021) |
+| An `apiclient` package or module that the CLI architecture rule lets open connections | type: cli | Done: `cli/go/internal/apiclient/`, `cli/java-graalvm/.../cli/apiclient/`, `cli/rust/src/apiclient.rs` |
+| govulncheck and `go mod tidy -diff` on every PR in both Go stacks | stack: go | Done: `backend/go/check.sh` (the CLI had them) (D-021) |
+| A JavaScript budget set from the template's measured size plus a stated margin (100 kB, about 30 kB headroom) | stack: react-vite | Done: `frontend/react-vite/scripts/check-dist.ts`, README (D-021) |
+| Maven compared within its pinned major line | common | Done: `common/scripts/check_toolchains.py` (D-022) |
+| Checkable Phase 0 items: `core.hooksPath`, `protect_branch.py --verify` (read-only, open to agents), no placeholders; the agent hook a developer's step; the gate pointed at the hook tests | common | Done: `common/product/roadmap.md`, `common/scripts/protect_branch.py`, `guard.py` (D-023) |
+| The project's first spec carries its own changelog entry | common | Done: `common/AGENTS.md`, step 8 (D-023) |
