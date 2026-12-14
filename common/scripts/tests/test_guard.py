@@ -187,6 +187,27 @@ class AgentHookTest(unittest.TestCase):
         self.passes("gh pr create --title 'Add a thing' --body 'Adds it.'")
         self.passes("gh pr merge 3 --merge")
 
+    def test_a_person_merges_when_agents_md_says_so(self):
+        write_tree(self.repo, {"AGENTS.md": "## Settings\n\n```text\nmerge: agent\n```\n"})
+        self.passes("gh pr merge 3 --merge")
+        write_tree(self.repo, {"AGENTS.md": "## Settings\n\n```text\nmerge: person\n```\n"})
+        self.assertIn("merge: person", self.blocked("gh pr merge 3 --merge"))
+        self.blocked(f"cd {self.repo} && gh pr merge 3 --merge", cwd=self.tmp)
+        self.passes("gh pr view 3 && gh pr checks 3")
+
+    def test_branch_protection_is_left_to_a_developer(self):
+        self.assertIn("developer", self.blocked("python3 -I scripts/protect_branch.py"))
+        self.blocked("scripts/protect_branch.py --branch master")
+        self.passes("python3 -I scripts/protect_branch.py --dry-run")
+        for command in ("gh api --method PUT repos/{owner}/{repo}/branches/master/protection --input -",
+                        "gh api -X DELETE repos/o/r/branches/master/protection",
+                        "gh api repos/o/r/rulesets -f name=x",
+                        "gh api repos/o/r/branches/master/protection/required_status_checks --field strict=true"):
+            self.blocked(command)
+        self.passes("gh api repos/o/r/branches/master/protection --jq .enforce_admins")
+        self.passes("gh api -X GET repos/o/r/rulesets")
+        self.passes("gh api repos/o/r/pulls -f title=x")
+
     def test_other_tools_and_commands_pass(self):
         code, _ = hook("git push origin main", self.repo, tool="Edit")
         self.assertEqual(0, code)

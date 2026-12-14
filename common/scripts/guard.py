@@ -8,6 +8,8 @@
 | No attribution lines in commit messages and PRs | `commit-msg`, `pre-push`, `agent-hook`, CI |
 | Every manifest has its lockfile and fixed versions | `pre-commit` git hook (through check_lockfiles.py), CI |
 | Git hooks stay on (`core.hooksPath` stays `.githooks`) | `agent-hook` |
+| Branch protection is a developer's job: no `protect_branch.py` (but `--dry-run`), no `gh api` change to `protection` or `rulesets` | `agent-hook` |
+| No `gh pr merge` when `AGENTS.md` says `merge: person` | `agent-hook` |
 
 Protected branches: `$GUARD_PROTECTED` (space-separated), else `git config --get-all guard.protected`, else main
 and master. Attribution: a `Co-Authored-By:` trailer (unless listed in `.guard/co-authors`, one `Name <email>` per
@@ -43,6 +45,8 @@ SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "|&", "\n"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"}
 HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 PUSH_VALUE_OPTIONS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
+MERGE_SETTING = re.compile(r"^merge:\s*(agent|person)\s*$", re.MULTILINE)
+API_WRITE_OPTIONS = {"-f", "-F", "--field", "--raw-field", "--input"}
 
 
 def git_out(cwd, *args):
@@ -307,12 +311,33 @@ def check_push(rest, cwd, names, problems):
             problems.append(f"no pushes to {dst}; open a pull request")
 
 
+def merge_setting(cwd):
+    """`agent` or `person`, from the `merge:` line of the project's AGENTS.md; `agent` when there is none."""
+    m = MERGE_SETTING.search(file_text(top(cwd), "AGENTS.md"))
+    return m.group(1) if m else "agent"
+
+
+def check_gh_api(rest, problems):
+    if not any("/protection" in a or "rulesets" in a for a in rest if not a.startswith("-")):
+        return
+    methods = [m.upper() for m in option_values(rest, "-X", "--method")]
+    writes = any(a in API_WRITE_OPTIONS or a.split("=")[0] in API_WRITE_OPTIONS for a in rest)
+    if writes or any(m != "GET" for m in methods):
+        problems.append("branch protection is changed by a developer, not an agent: ask them to run "
+                        "scripts/protect_branch.py")
+
+
 def check_gh(args, cwd, problems):
+    if args and args[0] == "api":
+        check_gh_api(args[1:], problems)
+        return False
     if len(args) < 2 or args[0] != "pr":
         return False
     sub, rest = args[1], args[2:]
     if sub == "merge" and "--admin" in rest:
         problems.append("no --admin merge: every check must pass")
+    if sub == "merge" and merge_setting(cwd) == "person":
+        problems.append("AGENTS.md says merge: person; say the PR is ready and leave the merge to a person")
     if sub in ("create", "edit", "comment", "review"):
         text = "\n".join(option_values(rest, "-t", "--title") + option_values(rest, "-b", "--body"))
         text += "\n" + "\n".join(file_text(cwd, f) for f in option_values(rest, "-F", "--body-file"))
@@ -350,6 +375,9 @@ def agent_hook(stdin):
                 wrote |= check_git(seg[i + 1:], cwd, problems)
             elif name == "gh":
                 wrote |= check_gh(seg[i + 1:], cwd, problems)
+            elif name == "protect_branch.py" and "--dry-run" not in seg[i + 1:]:
+                problems.append("scripts/protect_branch.py is run by a developer, not an agent; --dry-run shows "
+                                "what it would do")
     if wrote:
         # Multi-line -m values and here-documents: check every line of the command as written.
         problems += [f"attribution line in the command: {line}" for line in attribution(command, top(cwd))]
