@@ -29,7 +29,7 @@ Each stack supplies `.github/actions/cli-setup/` (its toolchain, and its CodeQL 
 
 | Stack | Folder | Parser | Static checks | Vulnerability scan | Nightly |
 | --- | --- | --- | --- | --- | --- |
-| Java on GraalVM Native Image | `java-graalvm/` | picocli (codegen for native config) | `-Xlint:all -Werror`, Error Prone, Spotless, enforcer, ArchUnit | OWASP dependency-check (nightly) | PIT, dependency-check, `--future-defaults=all` |
+| Java on GraalVM Native Image | `java-graalvm/` | picocli (codegen for native config) | `-Xlint:all -Werror`, Error Prone, Spotless, enforcer, ArchUnit | osv-scanner on the CycloneDX list (nightly) | PIT, osv-scanner, `--future-defaults=all` |
 | Go, one static binary | `go/` | cobra | gofmt, vet, staticcheck, architecture test | govulncheck | Fuzzing |
 | Rust | `rust/` | clap (derive) | fmt, clippy pedantic `-D warnings`, disallowed methods | cargo-deny | cargo-mutants |
 

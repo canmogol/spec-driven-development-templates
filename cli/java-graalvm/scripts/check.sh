@@ -4,6 +4,14 @@ set -eu
 cd "$(dirname "$0")/.."
 step() { printf '\n== %s\n' "$*"; }
 
+# The wrapper downloads Maven on first use; Maven Central sometimes refuses a runner (429), so try three times.
+attempt=1
+until ./mvnw --quiet --version >/dev/null; do
+  [ "$attempt" -lt 3 ] || exit 1
+  attempt=$((attempt + 1))
+  sleep 15
+done
+
 step "JVM: enforcer, format check, -Xlint:all -Werror with Error Prone, unit and architecture tests"
 ./mvnw -B verify
 step "native binary"
