@@ -23,7 +23,7 @@ Last updated: {{DATE}}
 | ruff (`ruff.toml`) | CI `common` | Findings in `scripts/` |
 | `scripts/check_action_pins.py` | CI `common` | A `uses:` not pinned to a full commit SHA with `# vX.Y.Z` |
 | `scripts/check_lockfiles.py` | CI `common`, `pre-commit` hook | A manifest without its lockfile; a floating Maven version |
-| `scripts/check_specs.py` | CI `common` | An untraced AC or task, an unanswered constitution article or a Pass other than `Yes`, `—` or `Exception (...)` past Draft, a Done spec with open tasks |
+| `scripts/check_specs.py` | CI `common` | A status other than Draft, Ready, In progress or Done; an untraced AC or task, an unanswered constitution article or a Pass other than `Yes`, `—` or `Exception (...)` past Draft, a Done spec with open tasks |
 | `scripts/check_placeholders.py` | CI `common` | A `<Placeholder>` left in the docs, once Phase 0 of `product/roadmap.md` is ticked (a warning before) |
 | `scripts/check_required_checks.py` | CI `common` | A name in `.github/required-checks` that no pull-request job has |
 | `scripts/check_toolchains.py` | Nightly (`toolchains` workflow), never on PRs | A `rust-toolchain.toml`, `.nvmrc`, `go.mod` go line or Maven wrapper older than the newest stable release (LTS for Node; for Maven, the newest of its major line); a feed it can't read is "unknown", not a failure |
