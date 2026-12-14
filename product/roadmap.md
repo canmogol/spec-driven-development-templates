@@ -22,7 +22,7 @@ Spec: `../specs/001-process-core/`
 
 - [x] `backend/java`, `backend/go`, `backend/typescript`, `backend/rust`: build, tests, checks and CI job each (spec `../specs/002-backend-stacks/`)
 - [x] `frontend/react-vite`: build, tests, checks, browser check and CI job (spec `../specs/003-frontend-stack/`)
-- [ ] `cli/java-graalvm`, `cli/go`, `cli/rust`: build, tests, checks, CI job and release workflow each
+- [x] `cli/java-graalvm`, `cli/go`, `cli/rust`: build, tests, checks, CI job and release workflow each (spec `../specs/004-cli-stacks/`)
 - [ ] CI generates one project per stack and runs its build and tests
 
 **Gate:** every stack's generated project is green in CI on Linux.

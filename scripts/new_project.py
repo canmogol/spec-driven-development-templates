@@ -24,10 +24,13 @@ A stack's files:
 | --- | --- |
 | README.md alone | Nothing: TARGET/TYPE/README.md is a stub saying the template has no files yet |
 | .github/workflows/*.yml | TARGET/.github/workflows/ (a name the project already has is an error) |
+| .github/actions/NAME/ | TARGET/.github/actions/NAME/ (a name the project already has is an error) |
 | .github/dependabot.yml | Its `updates:` entries, appended to TARGET/.github/dependabot.yml |
 | .github/required-checks | Its names, appended to TARGET/.github/required-checks (scripts/protect_branch.py) |
 | testing.md | Its table rows, appended to the table under the same `## ` heading of TARGET/docs/testing/README.md |
 | Everything else | TARGET/TYPE/ |
+
+TYPE/_shared/, when a type has one, holds what all its stacks share; it is added the same way, before the stack.
 """
 import argparse
 import datetime
@@ -42,6 +45,7 @@ TYPES = ("backend", "frontend", "cli")
 SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
         "playwright-report", "coverage"}
 STACK_ONLY = {".github", "testing.md"}
+SHARED = "_shared"
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 TITLES = {"backend": "Backend", "frontend": "Frontend", "cli": "CLI"}
 
@@ -158,6 +162,13 @@ def copy_part(kind, stack, target):
             if os.path.exists(out):
                 raise Refused(f"{kind}/{stack} and another part both have .github/workflows/{name}")
             shutil.copy2(os.path.join(workflows, name), out)
+    actions = os.path.join(src, ".github", "actions")
+    if os.path.isdir(actions):
+        for name in sorted(os.listdir(actions)):
+            out = os.path.join(target, ".github", "actions", name)
+            if os.path.exists(out):
+                raise Refused(f"{kind}/{stack} and another part both have .github/actions/{name}")
+            copy_tree(os.path.join(actions, name), out)
     if os.path.isfile(os.path.join(src, ".github", "dependabot.yml")):
         append_dependabot(os.path.join(src, ".github", "dependabot.yml"), target)
     checks = os.path.join(src, ".github", "required-checks")
@@ -209,6 +220,8 @@ def make(args):
     os.makedirs(target, exist_ok=True)
     copy_tree(os.path.join(ROOT, "common"), target)
     for kind, stack in parts.items():
+        if os.path.isdir(os.path.join(ROOT, kind, SHARED)):
+            copy_part(kind, SHARED, target)
         copy_part(kind, stack, target)
 
     rows = [f"| `{k}/` | {TITLES[k]}: {s} |" for k, s in parts.items()]

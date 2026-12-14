@@ -9,6 +9,8 @@ import unittest
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 PARTS = ["backend/java", "frontend/react-vite", "cli/go"]
+# Each CLI stack: a file only it has, and its Dependabot ecosystem.
+CLI_STACKS = {"go": ("main.go", "gomod"), "rust": ("Cargo.lock", "cargo"), "java-graalvm": ("pom.xml", "maven")}
 
 
 def run(*args, cwd=None):
@@ -228,6 +230,79 @@ class BackendStacksTest(unittest.TestCase):
         p = subprocess.run([sys.executable, "-I", "scripts/check_required_checks.py", "."], cwd=target, text=True,
                            capture_output=True, check=False)
         self.assertEqual(0, p.returncode, p.stdout)
+
+
+class CliStacksTest(unittest.TestCase):
+    """The CLI stacks: cli/_shared/ (release scripts, workflows, docs) first, then the stack with its setup action."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def make(self, stack):
+        target = os.path.join(self.tmp, stack)
+        code, out = run("--name", "Demo CLI", "--part", f"cli/{stack}", target)
+        self.assertEqual(0, code, out)
+        return target
+
+    def test_every_cli_stack_gets_the_shared_files_and_its_own(self):
+        for stack, (manifest, _) in CLI_STACKS.items():
+            with self.subTest(stack=stack):
+                target = self.make(stack)
+                code, out = check(target, f"cli/{stack}")
+                self.assertEqual(0, code, out)
+                for rel in ("cli/" + manifest, "cli/scripts/install.sh", "cli/scripts/smoke.sh",
+                            "cli/scripts/release-check.sh", "cli/scripts/version.sh", "cli/scripts/build.sh",
+                            "cli/scripts/check.sh", "cli/scripts/nightly.sh", "cli/testdata/golden/help.txt",
+                            "cli/docs/releasing.md", "cli/docs/releases/README.md", ".github/workflows/cli.yml",
+                            ".github/workflows/cli-release.yml", ".github/workflows/cli-nightly.yml",
+                            ".github/actions/cli-setup/action.yml"):
+                    self.assertTrue(os.path.isfile(os.path.join(target, rel)), f"{stack}: {rel}")
+                for gone in ("cli/.github", "cli/testing.md", "cli/_shared"):
+                    self.assertFalse(os.path.exists(os.path.join(target, gone)), f"{stack}: {gone}")
+                for script in ("install.sh", "smoke.sh", "release-check.sh", "build.sh", "check.sh"):
+                    self.assertTrue(os.access(os.path.join(target, "cli/scripts", script), os.X_OK), script)
+                self.assertIn("### Exit codes", read(os.path.join(target, "cli/README.md")))
+                self.assertIn('name="demo-cli"', read(os.path.join(target, "cli/scripts/install.sh")))
+                names = [n for n in read(os.path.join(target, ".github/required-checks")).splitlines()
+                         if n and not n.startswith("#")]
+                self.assertEqual(["common", "cli"], names, stack)
+                for script in ("check_required_checks.py", "check_lockfiles.py", "check_action_pins.py"):
+                    p = subprocess.run([sys.executable, "-I", f"scripts/{script}", "."], cwd=target, text=True,
+                                       capture_output=True, check=False)
+                    self.assertEqual(0, p.returncode, f"{stack} {script}: {p.stdout}{p.stderr}")
+
+    def test_dependabot_and_the_testing_index_get_the_cli_entries(self):
+        for stack, (_, ecosystem) in CLI_STACKS.items():
+            with self.subTest(stack=stack):
+                target = self.make(stack)
+                dependabot = read(os.path.join(target, ".github/dependabot.yml"))
+                self.assertEqual(1, dependabot.count("updates:"))
+                self.assertIn("directory: /.github/actions/cli-setup", dependabot)
+                self.assertIn(f"  - package-ecosystem: {ecosystem}\n    directory: /cli\n", dependabot)
+                text = read(os.path.join(target, "docs/testing/README.md"))
+                self.assertEqual(1, text.count("| Layer | What | Where | Runs |"))
+                tests = text[text.index("## Tests"):text.index("## Checks")]
+                self.assertIn("| Release pieces | `cli/scripts/release-check.sh`", tests)
+                self.assertLess(tests.index("| Release pieces |"), tests.index("CLI) |"), "shared rows first")
+                self.assertIn("CI `cli codeql`", text[text.index("## Checks"):text.index("## Manual checks")])
+                self.assertIn("| macOS and Windows builds of the CLI |", text[text.index("## Not done and why"):])
+
+    def test_the_shared_folder_is_not_a_stack(self):
+        code, out = run("--name", "X", "--part", "cli/_shared", os.path.join(self.tmp, "x"))
+        self.assertEqual(1, code, out)
+        self.assertIn("unknown stack '_shared'", out)
+
+    def test_check_generated_names_a_missing_shared_file_and_action(self):
+        target = self.make("go")
+        os.remove(os.path.join(target, "cli/scripts/install.sh"))
+        os.remove(os.path.join(target, ".github/actions/cli-setup/action.yml"))
+        code, out = check(target, "cli/go")
+        self.assertEqual(1, code, out)
+        self.assertIn("cli/scripts/install.sh: missing for --part cli/go", out)
+        self.assertIn(".github/actions/cli-setup/action.yml: missing for --part cli/go", out)
 
 
 class TestingRowsTest(unittest.TestCase):

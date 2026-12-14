@@ -1,0 +1,3 @@
+# Appended to the project's .github/required-checks by new-project.sh: the cli workflow's summary job, green
+# only when both Linux targets passed. CodeQL (cli codeql) is left out: it needs code scanning on the repository.
+cli

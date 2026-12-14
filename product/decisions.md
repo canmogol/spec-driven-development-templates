@@ -22,6 +22,7 @@ Last updated: 2026-12-14
 | D-009 | Generated projects' default branch is `master` | Accepted |
 | D-010 | In a generated project the agent merges green PRs, unless `AGENTS.md` says `merge: person` | Accepted |
 | D-011 | Branch protection is a script a developer runs, never an agent | Accepted |
+| D-012 | CLI templates: picocli, cobra and clap; shared release pieces; linux-amd64 and linux-arm64; `install.sh` verifies attestations | Accepted |
 
 ---
 
@@ -136,6 +137,25 @@ the hooks enforce locally.
 
 **Source.** User, 2026-12-14.
 
+## D-012 — CLI templates
+
+**Decision.** `cli/java-graalvm` uses picocli (with picocli-codegen for the native configuration), `cli/go` cobra and
+`cli/rust` clap (derive). What every CLI shares (`install.sh`, `package.sh`, `release-check.sh`, `smoke.sh`,
+`release-version.sh`, the `cli`, `cli-release` and `cli-nightly` workflows, `cli/docs/releasing.md`) lives once in
+`cli/_shared/`; each stack supplies `.github/actions/cli-setup` and `scripts/{version,build,check,nightly}.sh`.
+Releases are tag-triggered (`vX.Y.Z`) and build linux-amd64 and linux-arm64 on their own runners. `install.sh`
+checks the SHA-256, then the build provenance attestation with `gh attestation verify` when `gh` is logged in, and
+refuses without one under `--require-attestation`.
+
+**Why.** One copy of the release pieces keeps three stacks from drifting; native arm64 runners avoid cross-compiling
+GraalVM. Attestation checks bind a download to the repository's release workflow, beyond a checksum from the same
+place.
+
+**Rejected.** A copy of the release scripts per stack; cross-compiled arm64 builds; refusing to install without `gh`
+by default.
+
+**Source.** User, 2026-12-14 (picocli, cobra, clap; attestations); spec 004 (layout, targets).
+
 ---
 
 ## Questions and answers
@@ -153,3 +173,4 @@ the hooks enforce locally.
 | Q9 | Generated projects' default branch? | `master` | Sets the generator default | D-009 |
 | Q10 | Who merges in a generated project? | The agent, with a documented switch to a person | Sets `AGENTS.md` and the guard | D-010 |
 | Q11 | Who turns on branch protection? | A developer, with a script; never an agent | Sets `protect_branch.py` and the guard | D-011 |
+| Q12 | Which argument parsers, and what does a CLI release check? | picocli, cobra, clap; SHA-256 and, with `gh`, the attestation | Sets the CLI templates | D-012 |

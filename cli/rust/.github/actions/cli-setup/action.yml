@@ -1,0 +1,40 @@
+# The CLI's toolchain for its workflows (cli.yml, cli-nightly.yml, cli-release.yml): the Rust release that
+# cli/rust-toolchain.toml names, with rustfmt, clippy and the musl targets. Runners that lack rustup get the pinned
+# rustup-init, checked against its SHA-256. cargo-deny comes from cli/scripts/tools.sh, also checked by SHA-256.
+name: cli-setup
+description: Rust for the CLI, and the CodeQL settings for its language
+outputs:
+  codeql-language:
+    description: CodeQL's name for the CLI's language
+    value: rust
+  codeql-build-mode:
+    description: How CodeQL reads the code; none needs no build
+    value: none
+runs:
+  using: composite
+  steps:
+    - name: Rust from cli/rust-toolchain.toml
+      shell: bash
+      env:
+        RUSTUP_VERSION: 1.29.3
+        RUSTUP_SHA256_X64: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+        RUSTUP_SHA256_ARM64: 9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282
+      run: |
+        set -euo pipefail
+        if ! command -v rustup >/dev/null 2>&1; then
+          case "$(uname -m)" in
+            x86_64) triple=x86_64-unknown-linux-gnu sha=$RUSTUP_SHA256_X64 ;;
+            aarch64) triple=aarch64-unknown-linux-gnu sha=$RUSTUP_SHA256_ARM64 ;;
+            *) echo "no rustup-init for $(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -fsSL --proto =https -o "$RUNNER_TEMP/rustup-init" \
+            "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$triple/rustup-init"
+          echo "$sha  $RUNNER_TEMP/rustup-init" | sha256sum -c -
+          chmod 755 "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        cd cli
+        rustup toolchain install
+        rustc --version

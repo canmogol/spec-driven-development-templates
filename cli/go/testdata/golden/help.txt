@@ -1,0 +1,15 @@
+The project's command-line program
+
+Usage:
+  {{PROJECT_SLUG}} [flags]
+  {{PROJECT_SLUG}} [command]
+
+Available Commands:
+  hello       Print a greeting
+  help        Help about any command
+
+Flags:
+  -h, --help      help for {{PROJECT_SLUG}}
+  -v, --version   version for {{PROJECT_SLUG}}
+
+Use "{{PROJECT_SLUG}} [command] --help" for more information about a command.

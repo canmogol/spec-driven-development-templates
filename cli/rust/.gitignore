@@ -1,0 +1,4 @@
+# Built binaries, release archives and downloaded tools
+/target/
+/dist/
+/.tools/

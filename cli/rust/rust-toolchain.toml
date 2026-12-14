@@ -1,0 +1,7 @@
+# The Rust release every build uses; rustup installs it on first use. Dependabot doesn't move it: change it by hand,
+# with Cargo.toml's rust-version.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]

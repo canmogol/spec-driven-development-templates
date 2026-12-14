@@ -1,0 +1,8 @@
+# Appended to the project's .github/dependabot.yml by new-project.sh.
+version: 2
+updates:
+  # The CLI's composite action, which pins its toolchain's setup action.
+  - package-ecosystem: github-actions
+    directory: /.github/actions/cli-setup
+    schedule:
+      interval: weekly

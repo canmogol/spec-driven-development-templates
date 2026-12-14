@@ -1,0 +1,8 @@
+# The architecture rule, as lints: the commands get their effects only through what `run` is given. Process exits,
+# child processes and network connections are refused everywhere; a test that needs one says so with an `allow`.
+disallowed-methods = [
+  { path = "std::process::exit", reason = "return an ExitCode from main instead" },
+  { path = "std::process::Command::new", reason = "the CLI starts no processes" },
+  { path = "std::net::TcpStream::connect", reason = "the CLI opens no connections" },
+  { path = "std::net::UdpSocket::bind", reason = "the CLI opens no connections" },
+]

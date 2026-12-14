@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/linters
 
       - name: shellcheck
-        run: shellcheck -S warning scripts/*.sh common/.githooks/* backend/*/check.sh
+        run: shellcheck -S warning scripts/*.sh common/.githooks/* cli/_shared/scripts/*.sh cli/*/scripts/*.sh backend/*/check.sh
 
       - name: actionlint
         env:
@@ -38,6 +38,7 @@ jobs:
           actionlint .github/workflows/*.yml common/.github/workflows/*.yml
           actionlint frontend/react-vite/.github/workflows/*.yml
           actionlint backend/*/.github/workflows/*.yml
+          actionlint cli/_shared/.github/workflows/*.yml
 
       - name: ruff
         run: ruff check scripts common/scripts
@@ -48,6 +49,7 @@ jobs:
           python3 -I common/scripts/check_action_pins.py common
           python3 -I common/scripts/check_action_pins.py frontend/react-vite
           for stack in backend/*/; do python3 -I common/scripts/check_action_pins.py "$stack"; done
+          for root in cli/_shared cli/go cli/rust cli/java-graalvm; do python3 -I common/scripts/check_action_pins.py "$root"; done
 
   test:
     name: test
@@ -238,6 +240,40 @@ jobs:
             ${{ runner.temp }}/demo/frontend/playwright-report/
             ${{ runner.temp }}/demo/frontend/test-results/
           retention-days: 14
+
+  # Each CLI stack generated alone into the workspace root, so its own .github/actions/cli-setup installs the toolchain
+  # as in a real project; then the project's CLI checks, tests, build, smoke run and release pieces.
+  cli:
+    name: cli (${{ matrix.stack }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [go, rust, java-graalvm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: templates
+          persist-credentials: false
+
+      - name: Generate
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          set -eu
+          templates/scripts/new-project.sh --name "Demo CLI" --description "A CLI made by CI." \
+            --part "cli/$STACK" "$RUNNER_TEMP/demo"
+          python3 -I templates/scripts/check_generated.py "$RUNNER_TEMP/demo" --part "cli/$STACK"
+          cp -a "$RUNNER_TEMP/demo/." "$GITHUB_WORKSPACE/"
+
+      - uses: ./.github/actions/cli-setup
+
+      - name: Checks, tests, build and smoke run
+        run: cli/scripts/check.sh
+
+      - name: Release pieces
+        run: cli/scripts/release-check.sh
 
   attribution:
     name: attribution

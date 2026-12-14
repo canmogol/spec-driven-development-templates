@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
         "playwright-report", "coverage"}
 STACK_ONLY = {".github", "testing.md"}
+SHARED = "_shared"
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 POINTER = "Read and follow AGENTS.md.\n"
 
@@ -41,6 +42,14 @@ def stack_files(part):
     if os.path.isdir(workflows):
         for name in os.listdir(workflows):
             yield os.path.join(".github", "workflows", name)
+    actions = os.path.join(base, ".github", "actions")
+    for folder, dirs, names in os.walk(actions):
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for name in names:
+            yield os.path.join(".github", "actions", os.path.relpath(os.path.join(folder, name), actions))
+    # What every stack of the type shares, added before the stack's own.
+    if not part.endswith("/" + SHARED) and os.path.isdir(os.path.join(ROOT, kind, SHARED)):
+        yield from stack_files(f"{kind}/{SHARED}")
 
 
 def problems(target, parts):

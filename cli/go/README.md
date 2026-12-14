@@ -1,16 +1,54 @@
-# CLI: Go, one static binary
+# {{PROJECT_NAME}} — CLI
 
-Status: phase 2. This folder holds only this README; `new-project.sh` writes a stub `cli/README.md`.
+`{{PROJECT_SLUG}}`, the command-line program: Go with [cobra](https://github.com/spf13/cobra), built as one static
+binary for linux-amd64 and linux-arm64.
 
-## Will contain
+## Use
 
-| Item | From the inventory |
+```sh
+{{PROJECT_SLUG}} hello --name Ada          # Hello, Ada!
+{{PROJECT_SLUG}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
+{{PROJECT_SLUG}} --version                 # {{PROJECT_SLUG}} 0.1.0
+{{PROJECT_SLUG}} --help
+```
+
+### Exit codes
+
+| Code | Meaning |
 | --- | --- |
-| Everything in `backend/go/` that applies: `go.sum`, vet, staticcheck, `-race`, fuzzing, govulncheck, CodeQL | stack: go |
-| `CGO_ENABLED=0 go build -trimpath` with the version set by `-ldflags`, for linux-amd64 and linux-aarch64 | stack: go |
-| Reproducible build check: two builds of one commit give the same SHA-256 | stack: go |
+| 0 | Done |
+| 1 | The command ran and failed, for example writing its output |
+| 2 | Bad usage: no command, an unknown command or flag, a missing or empty `--name`, extra arguments |
 
-## TODO (phase 2)
+Errors go to stderr, results to stdout. `scripts/smoke.sh` and the tests check every code.
 
-1. A sample command with its tests.
-2. The `cli` CI job per Linux target and the release workflow.
+## Layout
+
+| Path | What |
+| --- | --- |
+| `main.go` | Connects the commands to the process: arguments, streams, exit code |
+| `internal/cli/` | The commands; `architecture_test.go` keeps process exits, child processes and network out of it |
+| `VERSION` | The one place the version lives; `main.go` embeds it and a release tag must match it |
+| `testdata/golden/` | The help texts the binary must print; `go test . -update` rewrites them |
+| `scripts/` | `check.sh` (every CI check), `build.sh`, `smoke.sh`, `nightly.sh` and the release scripts |
+
+## Build and test
+
+Go as `go.mod` names it. `staticcheck` and `govulncheck` are tools of this module (`go tool …`), pinned in `go.sum`.
+
+```sh
+scripts/check.sh           # tidy, verify, gofmt, vet, staticcheck, govulncheck, tests with -race, build, smoke run
+scripts/build.sh           # dist/{{PROJECT_SLUG}}
+scripts/release-check.sh   # the archive, SHA256SUMS and install.sh against the local build
+scripts/nightly.sh 1m      # fuzzing, as the nightly job runs it
+```
+
+## Install a release
+
+```sh
+curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh
+sh install.sh --require-attestation
+```
+
+`install.sh` checks the archive's SHA-256 and, with `gh` logged in, its build provenance attestation; see
+`cli/docs/releasing.md`.

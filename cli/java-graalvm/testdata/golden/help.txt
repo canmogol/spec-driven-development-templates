@@ -1,0 +1,6 @@
+Usage: {{PROJECT_SLUG}} [-hV] [COMMAND]
+The project's command-line program
+  -h, --help      Show this help message and exit.
+  -V, --version   Print version information and exit.
+Commands:
+  hello  Print a greeting
