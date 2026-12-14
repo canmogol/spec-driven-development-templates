@@ -5,4 +5,13 @@
 # Run it from anywhere: backend/check.sh
 set -eu
 cd "$(dirname "$0")"
+
+# The wrapper downloads Maven on first use; Maven Central sometimes refuses a runner (429), so try three times.
+attempt=1
+until ./mvnw --quiet --version >/dev/null; do
+  [ "$attempt" -lt 3 ] || exit 1
+  attempt=$((attempt + 1))
+  sleep 15
+done
+
 ./mvnw --batch-mode verify
