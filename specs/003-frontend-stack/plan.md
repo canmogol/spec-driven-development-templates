@@ -1,6 +1,6 @@
 # Plan 003 — Frontend stack template
 
-Spec: `spec.md` · Status: Draft · Created: 2026-12-14
+Spec: `spec.md` · Status: Done · Created: 2026-12-14
 
 ## Approach
 
