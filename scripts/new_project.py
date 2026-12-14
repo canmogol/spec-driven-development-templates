@@ -11,11 +11,21 @@ Usage:
 | --slug | the name in lower case, words joined by - | {{PROJECT_SLUG}} |
 | --description | "<One sentence: what it is and for whom.>" | {{PROJECT_DESCRIPTION}} |
 | --default-branch | main | {{DEFAULT_BRANCH}} |
-| --part | none | {{PARTS_TABLE}}, {{PARTS_LIST}}; copies TYPE/STACK/ (all but its README.md) to TARGET/TYPE/ |
+| --part | none | {{PARTS_TABLE}}, {{PARTS_LIST}}; copies TYPE/STACK/ to TARGET/TYPE/ (see "A stack's files") |
 | --git | off | runs git init on the default branch and sets core.hooksPath to .githooks (no commit) |
 
 TYPE is backend, frontend or cli, at most one stack each. TARGET must not exist or be an empty folder. Every
 {{UPPER_CASE}} placeholder must be filled; one left over is an error.
+
+A stack's files:
+
+| In TYPE/STACK/ | Goes to |
+| --- | --- |
+| README.md alone | Nothing: TARGET/TYPE/README.md is a stub saying the template has no files yet |
+| .github/workflows/*.yml | TARGET/.github/workflows/ (a name the project already has is an error) |
+| .github/dependabot.yml | Its `updates:` entries, appended to TARGET/.github/dependabot.yml |
+| testing.md | Its table rows, appended to the table under the same `## ` heading of TARGET/docs/testing/README.md |
+| Everything else | TARGET/TYPE/ |
 """
 import argparse
 import datetime
@@ -27,7 +37,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TYPES = ("backend", "frontend", "cli")
-SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache"}
+SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
+        "playwright-report", "coverage"}
+STACK_ONLY = {".github", "testing.md"}
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 TITLES = {"backend": "Backend", "frontend": "Frontend", "cli": "CLI"}
 
@@ -61,19 +73,93 @@ def parse_parts(values):
     return {k: parts[k] for k in TYPES if k in parts}
 
 
-def copy_tree(src, dst, skip_top_readme=False):
+def copy_tree(src, dst, skip_top=()):
     copied = 0
     for folder, dirs, names in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP)
         rel = os.path.relpath(folder, src)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not (rel == "." and d in skip_top))
         for name in sorted(names):
-            if skip_top_readme and rel == "." and name == "README.md":
+            if rel == "." and name in skip_top:
                 continue
             target = os.path.join(dst, rel, name)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copy2(os.path.join(folder, name), target)
             copied += 1
     return copied
+
+
+def append_dependabot(src, target):
+    """Appends the entries under `updates:` of a stack's dependabot.yml to the project's."""
+    text = read(src)
+    _, found, entries = text.partition("\nupdates:\n")
+    if not found or not entries.strip():
+        raise Refused(f"{os.path.relpath(src, ROOT)} has no updates: entries")
+    path = os.path.join(target, ".github", "dependabot.yml")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(entries if entries.endswith("\n") else entries + "\n")
+
+
+def merge_testing_rows(src, target):
+    """Appends each table row of a stack's testing.md to the table under the same ## heading of the project's index.
+    Each table's header row must match the project's, so the columns line up."""
+    path = os.path.join(target, "docs", "testing", "README.md")
+    lines = read(path).split("\n")
+    name = os.path.relpath(src, ROOT)
+    heading, header = None, None
+    for row in read(src).splitlines():
+        if row.startswith("## "):
+            heading, header = row, None
+            continue
+        if not row.startswith("|") or set(row) <= set("|- ") or heading is None:
+            continue
+        if heading not in lines:
+            raise Refused(f"{name}: docs/testing/README.md has no {heading!r}")
+        start = lines.index(heading) + 1
+        while start < len(lines) and not lines[start].startswith(("|", "## ")):
+            start += 1
+        end = start
+        while end < len(lines) and lines[end].startswith("|"):
+            end += 1
+        if start == end or lines[start].startswith("## "):
+            raise Refused(f"{name}: docs/testing/README.md has no table under {heading!r}")
+        if header is None:
+            header = row
+            if row != lines[start]:
+                raise Refused(f"{name}: the table under {heading!r} has header {row!r}, not {lines[start]!r}")
+            continue
+        lines.insert(end, row)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def copy_part(kind, stack, target):
+    """Copies one stack: its files to TARGET/TYPE/, its workflows, Dependabot entries and testing rows to the root."""
+    src = os.path.join(ROOT, kind, stack)
+    dst = os.path.join(target, kind)
+    if sorted(n for n in os.listdir(src) if n not in SKIP) == ["README.md"]:
+        os.makedirs(dst, exist_ok=True)
+        with open(os.path.join(dst, "README.md"), "w", encoding="utf-8") as f:
+            f.write(f"# {{{{PROJECT_NAME}}}} — {TITLES[kind]} ({stack})\n\n"
+                    f"The `{kind}/{stack}` template has no files yet. Its README in the templates repository says"
+                    " what it will contain.\n")
+        return
+    copy_tree(src, dst, skip_top=STACK_ONLY)
+    workflows = os.path.join(src, ".github", "workflows")
+    if os.path.isdir(workflows):
+        for name in sorted(os.listdir(workflows)):
+            out = os.path.join(target, ".github", "workflows", name)
+            if os.path.exists(out):
+                raise Refused(f"{kind}/{stack} and another part both have .github/workflows/{name}")
+            shutil.copy2(os.path.join(workflows, name), out)
+    if os.path.isfile(os.path.join(src, ".github", "dependabot.yml")):
+        append_dependabot(os.path.join(src, ".github", "dependabot.yml"), target)
+    if os.path.isfile(os.path.join(src, "testing.md")):
+        merge_testing_rows(os.path.join(src, "testing.md"), target)
 
 
 def fill(target, values):
@@ -117,13 +203,7 @@ def make(args):
     os.makedirs(target, exist_ok=True)
     copy_tree(os.path.join(ROOT, "common"), target)
     for kind, stack in parts.items():
-        dst = os.path.join(target, kind)
-        if copy_tree(os.path.join(ROOT, kind, stack), dst, skip_top_readme=True) == 0:
-            os.makedirs(dst, exist_ok=True)
-            with open(os.path.join(dst, "README.md"), "w", encoding="utf-8") as f:
-                f.write(f"# {{{{PROJECT_NAME}}}} — {TITLES[kind]} ({stack})\n\n"
-                        f"The `{kind}/{stack}` template has no files yet. Its README in the templates repository says"
-                        " what it will contain.\n")
+        copy_part(kind, stack, target)
 
     rows = [f"| `{k}/` | {TITLES[k]}: {s} |" for k, s in parts.items()]
     stack_rows = [f"| {TITLES[k]} | {s} | `{k}/` |" for k, s in parts.items()]

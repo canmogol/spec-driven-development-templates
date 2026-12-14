@@ -137,6 +137,93 @@ class NewProjectTest(unittest.TestCase):
         self.assertIn("no commits on master", second.stderr)
 
 
+class StackFilesTest(unittest.TestCase):
+    """How a stack's files are placed: its folder, workflows at the root, Dependabot entries and testing rows."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.target = os.path.join(self.tmp, "web")
+        code, out = run("--name", "Web", "--default-branch", "master", "--part", "frontend/react-vite", self.target)
+        self.assertEqual(0, code, out)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_the_frontend_stack_is_placed_and_filled(self):
+        self.assertEqual(0, check(self.target, "frontend/react-vite")[0])
+        for rel in ("frontend/package.json", "frontend/package-lock.json", "frontend/.npmrc", "frontend/src/App.tsx",
+                    "frontend/e2e/page.spec.ts", ".github/workflows/frontend.yml"):
+            self.assertTrue(os.path.isfile(os.path.join(self.target, rel)), rel)
+        for rel in ("frontend/.github", "frontend/testing.md", "frontend/node_modules", "frontend/dist"):
+            self.assertFalse(os.path.exists(os.path.join(self.target, rel)), rel)
+        self.assertIn("# Web — Frontend", read(os.path.join(self.target, "frontend/README.md")))
+        self.assertIn("<title>Web</title>", read(os.path.join(self.target, "frontend/index.html")))
+        self.assertIn('branches: ["master"]', read(os.path.join(self.target, ".github/workflows/frontend.yml")))
+
+    def test_dependabot_gets_the_npm_entry_after_the_common_ones(self):
+        text = read(os.path.join(self.target, ".github/dependabot.yml"))
+        self.assertEqual(1, text.count("updates:"))
+        self.assertLess(text.index("package-ecosystem: github-actions"), text.index("package-ecosystem: npm"))
+        self.assertIn("directory: /frontend\n", text)
+
+    def test_testing_rows_land_in_their_tables_without_a_second_header(self):
+        text = read(os.path.join(self.target, "docs/testing/README.md"))
+        self.assertEqual(1, text.count("| Layer | What | Where | Runs |"))
+        tests = text[text.index("## Tests"):text.index("## Checks")]
+        self.assertIn("| Browser (frontend) | Playwright on Chromium", tests)
+        checks = text[text.index("## Checks"):text.index("## Manual checks")]
+        self.assertIn("`npm audit --audit-level=high`", checks)
+        not_done = text[text.index("## Not done and why"):]
+        self.assertIn("| WebKit and Firefox in the CI browser checks |", not_done)
+
+    def test_check_generated_names_a_missing_stack_file(self):
+        os.remove(os.path.join(self.target, "frontend/package-lock.json"))
+        os.remove(os.path.join(self.target, ".github/workflows/frontend.yml"))
+        code, out = check(self.target, "frontend/react-vite")
+        self.assertEqual(1, code, out)
+        self.assertIn("frontend/package-lock.json: missing for --part frontend/react-vite", out)
+        self.assertIn(".github/workflows/frontend.yml: missing for --part frontend/react-vite", out)
+
+
+class TestingRowsTest(unittest.TestCase):
+    """merge_testing_rows against small files."""
+
+    def setUp(self):
+        sys.path.insert(0, SCRIPTS)
+        import new_project
+        self.np = new_project
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "docs", "testing"))
+        self.index = os.path.join(self.tmp, "docs", "testing", "README.md")
+        with open(self.index, "w", encoding="utf-8") as f:
+            f.write("# T\n\n## Empty\n\nNone.\n\n## Checks\n\n| Check | Where |\n| --- | --- |\n| a | b |\n\n## Other\n\nText.\n")
+        self.rows = os.path.join(self.tmp, "testing.md")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+        sys.path.remove(SCRIPTS)
+
+    def merge(self, text):
+        with open(self.rows, "w", encoding="utf-8") as f:
+            f.write(text)
+        self.np.merge_testing_rows(self.rows, self.tmp)
+        return read(self.index)
+
+    def test_rows_go_after_the_last_row_of_the_table(self):
+        out = self.merge("## Checks\n\n| Check | Where |\n| --- | --- |\n| c | d |\n| e | f |\n")
+        self.assertIn("| a | b |\n| c | d |\n| e | f |\n\n## Other", out)
+
+    def test_a_different_header_or_a_missing_heading_is_refused(self):
+        with self.assertRaisesRegex(self.np.Refused, "has header"):
+            self.merge("## Checks\n\n| Check | When |\n| --- | --- |\n| c | d |\n")
+        with self.assertRaisesRegex(self.np.Refused, "has no '## Nope'"):
+            self.merge("## Nope\n\n| X |\n| --- |\n| y |\n")
+        with self.assertRaisesRegex(self.np.Refused, "no table under"):
+            self.merge("## Other\n\n| X |\n| --- |\n| y |\n")
+        with self.assertRaisesRegex(self.np.Refused, "no table under '## Empty'"):
+            self.merge("## Empty\n\n| Check | Where |\n| --- | --- |\n| y | z |\n")
+
+
 class CheckGeneratedTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
