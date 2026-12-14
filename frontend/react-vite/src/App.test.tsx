@@ -32,6 +32,15 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(`Could not reach the API at ${API}.`);
   });
 
+  it("calls its own origin when no API URL is set", async () => {
+    const fetchFn = reply({ status: "ok" });
+    render(<App apiUrl="" fetchFn={fetchFn} />);
+    expect(screen.getByText("this site")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check the API" }));
+    expect(await screen.findByTestId("health-status")).toHaveTextContent("ok");
+    expect(fetchFn).toHaveBeenCalledWith("/health", expect.anything());
+  });
+
   it("shows a hostile status as text, never as markup", async () => {
     const hostile = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
     render(<App apiUrl={API} fetchFn={reply({ status: hostile })} />);

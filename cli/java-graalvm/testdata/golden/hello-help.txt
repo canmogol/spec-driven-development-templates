@@ -1,4 +1,4 @@
-Usage: {{PROJECT_SLUG}} hello [-hV] [--json] --name=NAME
+Usage: {{CLI_NAME}} hello [-hV] [--json] --name=NAME
 Print a greeting
   -h, --help        Show this help message and exit.
       --json        Print the greeting as JSON

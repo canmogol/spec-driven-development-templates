@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/linters
 
       - name: shellcheck
-        run: shellcheck -S warning scripts/*.sh common/.githooks/* cli/_shared/scripts/*.sh cli/*/scripts/*.sh backend/*/check.sh
+        run: shellcheck -S warning scripts/*.sh common/.githooks/* cli/_shared/*.sh cli/_shared/scripts/*.sh cli/*/scripts/*.sh backend/*/check.sh frontend/*/check.sh
 
       - name: actionlint
         env:
@@ -135,6 +135,7 @@ jobs:
           python3 -I scripts/check_lockfiles.py .
           python3 -I scripts/check_specs.py .
           python3 -I scripts/check_required_checks.py .
+          python3 -I scripts/check_placeholders.py .
 
       - name: The project's first commit, with the guards on
         working-directory: ${{ runner.temp }}/demo
@@ -183,19 +184,20 @@ jobs:
         working-directory: ${{ runner.temp }}/demo
         run: backend/check.sh
 
+      # Go's govulncheck runs in backend/check.sh; Java's scan is nightly only (osv-scanner on its CycloneDX list).
       - name: Backend vulnerability scan
-        if: startsWith(matrix.name, 'backend-') && matrix.name != 'backend-java'
+        if: matrix.name == 'backend-typescript' || matrix.name == 'backend-rust'
         working-directory: ${{ runner.temp }}/demo/backend
         env:
           STACK: ${{ matrix.name }}
         run: |
           case "$STACK" in
-            backend-go) go tool govulncheck ./... ;;
             backend-typescript) npm audit --audit-level=high ;;
             backend-rust) cargo deny check ;;
           esac
 
-      # The frontend's own CI job (frontend/react-vite/.github/workflows/frontend.yml), step for step.
+      # The frontend's own CI job (frontend/react-vite/.github/workflows/frontend.yml), step for step: npm ci for
+      # Playwright's CLI, the browser, then frontend/check.sh.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: matrix.name == 'frontend'
         with:
@@ -203,14 +205,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/react-vite/package-lock.json
 
-      - name: Frontend checks and build
+      - name: Frontend install
         if: matrix.name == 'frontend'
         working-directory: ${{ runner.temp }}/demo/frontend
         run: |
           set -euo pipefail
           npm ci
-          npm run check
-          npm audit --audit-level=high
           echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
         id: frontend
 
@@ -221,7 +221,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.frontend.outputs.version }}-chromium
 
-      - name: Frontend browser checks
+      - name: Frontend checks, build, browser checks and audit
         if: matrix.name == 'frontend'
         working-directory: ${{ runner.temp }}/demo/frontend
         env:
@@ -229,7 +229,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$CACHED" = true ]; then npx playwright install-deps chromium; else npx playwright install --with-deps --only-shell chromium; fi
-          npm run e2e
+          ./check.sh
 
       - name: Upload the browser check report
         if: failure() && matrix.name == 'frontend'
@@ -269,11 +269,8 @@ jobs:
 
       - uses: ./.github/actions/cli-setup
 
-      - name: Checks, tests, build and smoke run
-        run: cli/scripts/check.sh
-
-      - name: Release pieces
-        run: cli/scripts/release-check.sh
+      - name: Checks, tests, build, smoke run and release pieces
+        run: cli/check.sh
 
   # Each generated project's CodeQL job, with the settings read from the project's own workflow
   # (scripts/codeql_job.py) and nothing uploaded: proof that the job each stack ships analyzes its code, and that
@@ -292,10 +289,10 @@ jobs:
           - { part: backend/go, workflow: backend-codeql.yml, job: analyze }
           - { part: backend/typescript, workflow: backend-codeql.yml, job: analyze }
           - { part: backend/rust, workflow: backend-codeql.yml, job: analyze }
-          - { part: frontend/react-vite, workflow: frontend.yml, job: codeql }
-          - { part: cli/go, workflow: cli.yml, job: codeql }
-          - { part: cli/rust, workflow: cli.yml, job: codeql }
-          - { part: cli/java-graalvm, workflow: cli.yml, job: codeql }
+          - { part: frontend/react-vite, workflow: frontend-codeql.yml, job: codeql }
+          - { part: cli/go, workflow: cli-codeql.yml, job: codeql }
+          - { part: cli/rust, workflow: cli-codeql.yml, job: codeql }
+          - { part: cli/java-graalvm, workflow: cli-codeql.yml, job: codeql }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -367,6 +364,77 @@ jobs:
           print(total, "findings")
           sys.exit(1 if total else 0)
           EOF
+
+  # The templates applied to an existing repository (README, LICENSE, .gitignore, a GitHub origin) with --into, then
+  # the backend and the built frontend run together: the page's /health and /api go through vite preview's proxy to
+  # the backend on its default address, 127.0.0.1:8080, with no CORS.
+  fullstack:
+    name: fullstack (backend/go, frontend/react-vite, --into)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: templates
+          persist-credentials: false
+
+      - name: An existing repository, as GitHub makes one
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/demo"
+          git init -q -b main "$repo"
+          git -C "$repo" config user.name ci
+          git -C "$repo" config user.email ci@example.invalid
+          printf '# demo\n\nA repository made on GitHub.\n' > "$repo/README.md"
+          printf 'MIT License\n' > "$repo/LICENSE"
+          printf 'build/\n.env\n' > "$repo/.gitignore"
+          git -C "$repo" add README.md LICENSE .gitignore
+          git -C "$repo" commit -q -m "Initial commit"
+          git -C "$repo" remote add origin https://github.com/example/demo.git
+
+      - name: Apply the templates with --into
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/demo"
+          templates/scripts/new-project.sh --name "Demo" --description "A project made by CI." \
+            --part backend/go --part frontend/react-vite --into "$repo"
+          python3 -I templates/scripts/check_generated.py "$repo" --part backend/go --part frontend/react-vite
+          grep -qx 'MIT License' "$repo/LICENSE"
+          grep -qx 'build/' "$repo/.gitignore"
+          grep -q '^module github.com/example/demo/backend$' "$repo/backend/go.mod"
+          grep -q 'branches: \["main"\]' "$repo/.github/workflows/ci.yml"
+          python3 -I "$repo/scripts/check_placeholders.py" "$repo"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ runner.temp }}/demo/backend/go.mod
+          cache-dependency-path: ${{ runner.temp }}/demo/backend/go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ${{ runner.temp }}/demo/frontend/.nvmrc
+
+      - name: Backend and built frontend together, through the preview proxy
+        working-directory: ${{ runner.temp }}/demo
+        run: |
+          set -euo pipefail
+          go -C backend build -o "$RUNNER_TEMP/server" ./cmd/server
+          "$RUNNER_TEMP/server" > "$RUNNER_TEMP/server.log" 2>&1 &
+          (cd frontend && npm ci && npm run build && npm run preview -- --host 127.0.0.1 --port 4173) \
+            > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:4173/ > /dev/null 2>&1 && break; sleep 2; done
+          grep -q '"addr":"127.0.0.1:8080"' "$RUNNER_TEMP/server.log"
+          test "$(curl -fsS http://127.0.0.1:4173/health)" = '{"status":"ok"}'
+          grep -q 'Hello, Ada' <<< "$(curl -fsS 'http://127.0.0.1:4173/api/hello?name=Ada')"
+          grep -qi "content-security-policy: .*connect-src 'self'" <<< "$(curl -fsS -D - -o /dev/null http://127.0.0.1:4173/)"
+          echo "the page's origin reaches the backend through the proxy"
+
+      - name: Logs
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/preview.log" 2>/dev/null || true
 
   attribution:
     name: attribution

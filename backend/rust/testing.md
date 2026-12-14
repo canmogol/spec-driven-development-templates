@@ -4,10 +4,10 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Backend unit | Settings and their limits, the greeting rule | `backend/src/` (`#[cfg(test)]`) | CI `backend`, every PR |
-| Backend property | The greeting rule on generated strings (proptest; failures kept in `proptest-regressions/`) | `backend/src/lib.rs` | CI `backend`, every PR |
-| Backend HTTP | `GET /health` and `GET /api/hello` through the router, and once through a real socket | `backend/tests/http.rs` | CI `backend`, every PR |
-| Backend mutation | cargo-mutants on `src/` (but `main.rs`); fails on a missed mutant | `.github/workflows/backend-nightly.yml` | Nightly |
+| Unit (backend) | Settings and their limits, the greeting rule | `backend/src/` (`#[cfg(test)]`) | CI `backend`, every PR |
+| Property (backend) | The greeting rule on generated strings (proptest; failures kept in `proptest-regressions/`) | `backend/src/lib.rs` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through the router, and once through a real socket | `backend/tests/http.rs` | CI `backend`, every PR |
+| Mutation (backend) | cargo-mutants on `src/` (but `main.rs`); fails on a missed mutant | `.github/workflows/backend-nightly.yml` | Nightly |
 
 ## Checks
 
@@ -25,6 +25,6 @@
 
 | Not done | Why | Instead |
 | --- | --- | --- |
-| Backend fuzzing (cargo-fuzz) | Needs a nightly Rust toolchain | proptest on every PR |
-| Backend coverage report | Needs another tool (cargo-llvm-cov) | cargo-mutants nightly |
-| Backend OpenAPI contract test | The sample has two endpoints; add the contract with the first real one | HTTP tests on the responses |
+| Fuzzing with cargo-fuzz (backend) | Needs a nightly Rust toolchain | proptest on every PR |
+| Coverage report (backend) | Needs another tool (cargo-llvm-cov) | cargo-mutants nightly |
+| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |

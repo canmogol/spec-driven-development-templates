@@ -199,6 +199,7 @@ class AgentHookTest(unittest.TestCase):
         self.assertIn("developer", self.blocked("python3 -I scripts/protect_branch.py"))
         self.blocked("scripts/protect_branch.py --branch master")
         self.passes("python3 -I scripts/protect_branch.py --dry-run")
+        self.passes("python3 -I scripts/protect_branch.py --verify")
         for command in ("gh api --method PUT repos/{owner}/{repo}/branches/master/protection --input -",
                         "gh api -X DELETE repos/o/r/branches/master/protection",
                         "gh api repos/o/r/rulesets -f name=x",

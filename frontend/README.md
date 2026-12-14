@@ -17,6 +17,8 @@ From the inventory's **type: frontend** rows (`../docs/inventory.md`).
 | Escaping of every server value; a Content-Security-Policy with no inline script | Tests on hostile strings; a build check for inline scripts; a browser test on the served headers |
 | A manual-checks table: browsers, widths, results | `docs/testing/README.md` |
 | Lockfile, `npm ci` with install scripts off, audit on every PR and nightly | `scripts/check_lockfiles.py`; CI |
+| Works with the backend out of the box: same-origin calls, the dev and preview servers proxy `/health` and `/api` to `127.0.0.1:8080` | A browser check through the proxy; the templates' `fullstack` CI job |
+| One check script, `frontend/check.sh`, that the CI job calls | CI frontend job |
 | The `frontend` CI job is a required check (`.github/required-checks`, `scripts/protect_branch.py`) | `check_required_checks.py` |
 
 ## Stacks

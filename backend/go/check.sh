@@ -1,6 +1,7 @@
 #!/bin/sh
-# The backend's checks, as CI runs them on every pull request: formatting, module checksums, go vet, staticcheck, the
-# build, and the tests with the race detector (fuzz seeds included). Run it from anywhere: backend/check.sh
+# The backend's checks, as CI runs them on every pull request: formatting, a tidy module, module checksums, go vet,
+# staticcheck, known vulnerabilities, the build, and the tests with the race detector (fuzz seeds included). The same
+# list as the Go CLI's. Run it from anywhere: backend/check.sh
 set -eu
 cd "$(dirname "$0")"
 
@@ -12,6 +13,9 @@ if [ -n "$unformatted" ]; then
   exit 1
 fi
 
+echo "== go mod tidy -diff"
+go mod tidy -diff
+
 echo "== go mod verify"
 go mod verify
 
@@ -20,6 +24,9 @@ go vet ./...
 
 echo "== staticcheck"
 go tool staticcheck ./...
+
+echo "== govulncheck"
+go tool govulncheck ./...
 
 echo "== go build"
 go build ./...

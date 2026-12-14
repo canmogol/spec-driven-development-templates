@@ -1,9 +1,11 @@
 # Weekly version updates. Every action is pinned to a commit SHA with its release as a comment; Dependabot moves both.
-# The backend, frontend and cli templates add their ecosystems (maven, gomod, npm, cargo) below.
+# The backend, frontend and cli templates add their ecosystems (maven, gomod, npm, cargo) below, and their composite
+# actions' folders to this entry's directories. Every group is named after its part (cli-go, frontend-npm).
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
     schedule:
       interval: weekly
     groups:

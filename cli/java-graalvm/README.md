@@ -1,15 +1,15 @@
-# {{PROJECT_NAME}} — CLI
+# {{PROJECT_NAME}} — CLI (Java, picocli, GraalVM Native Image)
 
-`{{PROJECT_SLUG}}`, the command-line program: Java 25 with [picocli](https://picocli.info), built as a GraalVM native
+`{{CLI_NAME}}`, the command-line program: Java 25 with [picocli](https://picocli.info), built as a GraalVM native
 image for linux-amd64 and linux-arm64 (linked against glibc).
 
 ## Use
 
 ```sh
-{{PROJECT_SLUG}} hello --name Ada          # Hello, Ada!
-{{PROJECT_SLUG}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
-{{PROJECT_SLUG}} --version                 # {{PROJECT_SLUG}} 0.1.0
-{{PROJECT_SLUG}} --help
+{{CLI_NAME}} hello --name Ada          # Hello, Ada!
+{{CLI_NAME}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
+{{CLI_NAME}} --version                 # {{CLI_NAME}} 0.1.0
+{{CLI_NAME}} --help
 ```
 
 ### Exit codes
@@ -47,9 +47,10 @@ Errors go to stderr, results to stdout. `scripts/smoke.sh` and the tests check e
 Oracle GraalVM for JDK 25 with `native-image` (`JAVA_HOME`). `./mvnw` downloads the pinned Maven and checks it.
 
 ```sh
+./check.sh                 # everything the CI job runs: scripts/check.sh, then scripts/release-check.sh
 scripts/check.sh           # enforcer, format check, -Xlint:all -Werror with Error Prone, tests, native build, smoke run
 ./mvnw verify              # the JVM part only
-scripts/build.sh           # target/{{PROJECT_SLUG}} with -Ob; CLI_RELEASE=1 for -O2
+scripts/build.sh           # target/{{CLI_NAME}} with -Ob; CLI_RELEASE=1 for -O2
 scripts/release-check.sh   # the archive, SHA256SUMS and install.sh against the local build
 scripts/nightly.sh         # PIT, osv-scanner on the CycloneDX list, --future-defaults=all report
 ./mvnw spotless:apply      # format the code
@@ -59,7 +60,7 @@ scripts/nightly.sh         # PIT, osv-scanner on the CycloneDX list, --future-de
 ## Install a release
 
 ```sh
-curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh
+curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh
 sh install.sh --require-attestation
 ```
 

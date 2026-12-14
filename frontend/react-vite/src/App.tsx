@@ -26,7 +26,7 @@ export function App({ apiUrl, fetchFn }: AppProps) {
     <main>
       <h1>API status</h1>
       <p>
-        API: <code>{apiUrl}</code>
+        API: <code>{apiUrl === "" ? "this site" : apiUrl}</code>
       </p>
       <button type="button" onClick={() => void check()} disabled={state.kind === "loading"}>
         Check the API

@@ -1,14 +1,12 @@
-# The frontend's checks: format, lint, types, unit tests, the production build with its inline-script, CSP and size
-# checks, Playwright browser checks against `vite preview`, the dependency audit and CodeQL. Nightly runs repeat the
-# audit and CodeQL, so a new advisory shows up without a pull request.
+# The frontend's pull-request checks, all from frontend/check.sh: format, lint, types, unit tests, the production build
+# with its inline-script, CSP and size checks, Playwright browser checks against `vite preview`, and the dependency
+# audit. CodeQL is in frontend-codeql.yml; the nightly audit in frontend-nightly.yml.
 name: frontend
 
 on:
   push:
     branches: ["{{DEFAULT_BRANCH}}"]
   pull_request:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,12 +24,11 @@ defaults:
 jobs:
   frontend:
     name: frontend
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # The page's API base URL, baked into the build. Set a repository variable for a real deployment.
-      VITE_API_URL: ${{ vars.VITE_API_URL || 'http://localhost:8080' }}
+      # The API the built page calls; empty, its own origin. Set a repository variable for an API on another origin.
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,27 +40,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # .npmrc sets ignore-scripts: no install script of any dependency runs.
+      # .npmrc sets ignore-scripts: no install script of any dependency runs. Installed here for Playwright's CLI.
       - name: npm ci
         run: npm ci
-
-      - name: format
-        run: npm run format:check
-
-      - name: lint
-        run: npm run lint
-
-      - name: types
-        run: npm run typecheck
-
-      - name: unit tests
-        run: npm test
-
-      - name: build
-        run: npm run build
-
-      - name: no inline scripts, strict CSP, bundle budget
-        run: npm run check:dist
 
       # The browser build is fixed by the @playwright/test version in package-lock.json; the cache key follows it.
       - name: Playwright version
@@ -84,8 +63,10 @@ jobs:
         if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      - name: browser checks
-        run: npm run e2e
+      # npm ci again, then npm run check, the browser checks and npm audit, as locally.
+      - name: frontend/check.sh
+        working-directory: .
+        run: frontend/check.sh
 
       - name: Upload the browser check report
         if: failure()
@@ -96,47 +77,3 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
           retention-days: 14
-
-  audit:
-    name: frontend audit
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/.nvmrc
-
-      # Reads package-lock.json only; fails on a high or critical advisory in any dependency, dev tools included.
-      - name: npm audit
-        run: npm audit --audit-level=high
-
-  codeql:
-    name: frontend codeql
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          languages: javascript-typescript
-          build-mode: none
-          queries: security-extended
-          config: |
-            paths:
-              - frontend
-            paths-ignore:
-              - frontend/node_modules
-
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          category: frontend

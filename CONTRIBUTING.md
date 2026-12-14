@@ -43,7 +43,8 @@ ruff check scripts common/scripts
 | `lint` | shellcheck, actionlint and ruff findings; an unpinned action here or in `common/` |
 | `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs |
 | `generate` | A generated project with a missing file, an unfilled placeholder, or a failing check or test of its own |
-| `cli` | A generated CLI (per stack) whose `cli/scripts/check.sh` or `release-check.sh` fails |
+| `cli` | A generated CLI (per stack) whose `cli/check.sh` (its checks, tests, build, smoke run and release pieces) fails |
+| `fullstack` | The templates applied with `--into` to a repository with a README, LICENSE and `.gitignore`, then the Go backend and the built frontend run together: `/health` and `/api` through `vite preview`'s proxy to `127.0.0.1:8080` |
 | `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
 | `attribution` | An attribution line in the PR's commits, title or body |
 
@@ -57,7 +58,7 @@ Pinned actions: see `common/CONTRIBUTING.md` (Pinned actions) for how to find a 
 | --- | --- |
 | Actions in the workflows here, in `cli/_shared/` and in the CLI setup actions | Dependabot (`.github/dependabot.yml`) |
 | Backend and frontend manifests (`backend/*/`, `frontend/react-vite/`) | Dependabot, one entry per stack |
-| CLI manifests: `cli/go/go.mod`, `cli/rust/Cargo.toml`, `cli/java-graalvm/pom.xml` | By hand: they hold `{{PROJECT_SLUG}}` placeholders, so Dependabot can't read them |
+| CLI manifests: `cli/go/go.mod`, `cli/rust/Cargo.toml`, `cli/java-graalvm/pom.xml`, and `backend/go/go.mod` | By hand: they hold `{{REPO}}`, `{{CLI_NAME}}` or `{{PROJECT_SLUG}}` placeholders, so Dependabot can't read them |
 | Actions in `common/` and the stacks' own workflows (same pins as here) | By hand, in step with this repository's |
 | Toolchains: `rust-toolchain.toml`, `.nvmrc`, the `go` line of `go.mod`, the Maven wrapper | By hand; Dependabot moves none of them |
 

@@ -8,7 +8,7 @@
 | No attribution lines in commit messages and PRs | `commit-msg`, `pre-push`, `agent-hook`, CI |
 | Every manifest has its lockfile and fixed versions | `pre-commit` git hook (through check_lockfiles.py), CI |
 | Git hooks stay on (`core.hooksPath` stays `.githooks`) | `agent-hook` |
-| Branch protection is set by a developer: no `protect_branch.py` (but `--dry-run`) | `agent-hook` |
+| Branch protection is set by a developer: no `protect_branch.py` (but `--dry-run`, `--verify`) | `agent-hook` |
 | No `gh pr merge` when `AGENTS.md` says `merge: person` | `agent-hook` |
 
 Protected branches: `$GUARD_PROTECTED` (space-separated), else `git config --get-all guard.protected`, else main
@@ -375,9 +375,9 @@ def agent_hook(stdin):
                 wrote |= check_git(seg[i + 1:], cwd, problems)
             elif name == "gh":
                 wrote |= check_gh(seg[i + 1:], cwd, problems)
-            elif name == "protect_branch.py" and "--dry-run" not in seg[i + 1:]:
+            elif name == "protect_branch.py" and not {"--dry-run", "--verify"} & set(seg[i + 1:]):
                 problems.append("scripts/protect_branch.py is run by a developer, not an agent; --dry-run shows "
-                                "what it would do")
+                                "what it would do, --verify what is missing")
     if wrote:
         # Multi-line -m values and here-documents: check every line of the command as written.
         problems += [f"attribution line in the command: {line}" for line in attribution(command, top(cwd))]

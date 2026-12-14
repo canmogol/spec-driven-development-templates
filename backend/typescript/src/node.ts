@@ -6,8 +6,8 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 
 const config = loadConfig(process.env);
-const server = serve({ fetch: createApp(config).fetch, port: config.port }, (info) => {
-  console.log(JSON.stringify({ level: "info", msg: "listening", port: info.port }));
+const server = serve({ fetch: createApp(config).fetch, hostname: config.host, port: config.port }, (info) => {
+  console.log(JSON.stringify({ level: "info", msg: "listening", host: info.address, port: info.port }));
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

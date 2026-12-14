@@ -12,8 +12,13 @@ from support import SCRIPTS, write_tree
 FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 if [ "$2" = "--method" ]; then cat > "$GH_BODY"; exit "${GH_EXIT:-0}"; fi
+if [ -n "${GH_GET:-}" ]; then cat "$GH_GET"; exit "${GH_EXIT:-0}"; fi
 echo '{"checks":["common","backend"]}'
 """
+PROTECTED = {"required_status_checks": {"strict": False, "checks": [{"context": "common"}, {"context": "backend"}]},
+             "required_pull_request_reviews": {"required_approving_review_count": 0},
+             "enforce_admins": {"enabled": True}, "allow_force_pushes": {"enabled": False},
+             "allow_deletions": {"enabled": False}}
 
 
 class ProtectBranchTest(unittest.TestCase):
@@ -77,6 +82,28 @@ class ProtectBranchTest(unittest.TestCase):
         self.assertIn("'repos/{owner}/{repo}/branches/master/protection' --input - <<'JSON'", out)
         self.assertIn('"allow_force_pushes": false', out)
         self.assertIn('"context": "backend"', out)
+
+    def test_verify_only_reads_and_says_what_is_missing(self):
+        get = os.path.join(self.tmp, "get.json")
+        with open(get, "w", encoding="utf-8") as f:
+            json.dump(PROTECTED, f)
+        code, out = self.run_it("--branch", "master", "--verify", GH_GET=get)
+        self.assertEqual(0, code, out)
+        self.assertIn("master is protected; checks: common, backend", out)
+        self.assertEqual(["api repos/{owner}/{repo}/branches/master/protection"], self.calls())
+        self.assertFalse(os.path.exists(self.body))
+        weak = {**PROTECTED, "required_status_checks": {"checks": [{"context": "common"}]},
+                "allow_force_pushes": {"enabled": True}, "required_pull_request_reviews": None}
+        with open(get, "w", encoding="utf-8") as f:
+            json.dump(weak, f)
+        code, out = self.run_it("--branch", "master", "--verify", GH_GET=get)
+        self.assertEqual(1, code, out)
+        for text in ("check 'backend' is not required", "force pushes are allowed", "pull requests are not required"):
+            self.assertIn(text, out)
+        code, out = self.run_it("--branch", "master", "--verify", GH_GET=get, GH_EXIT="1")
+        self.assertEqual(1, code, out)
+        self.assertIn("is not protected", out)
+        self.assertEqual(2, self.run_it("--verify", "--dry-run")[0])
 
     def test_a_refusal_from_github_stops_it(self):
         code, out = self.run_it("--branch", "master", GH_EXIT="1")

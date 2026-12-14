@@ -36,7 +36,7 @@ class HelloControllerTest {
 
   private HttpResponse<String> get(String path) throws IOException, InterruptedException {
     String port = environment.getRequiredProperty("local.server.port");
-    URI uri = URI.create("http://localhost:" + port + path);
+    URI uri = URI.create("http://127.0.0.1:" + port + path);
     return client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
   }
 

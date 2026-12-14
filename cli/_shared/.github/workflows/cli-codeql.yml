@@ -1,0 +1,48 @@
+# CodeQL on the CLI's code: pushes, pull requests and weekly. The stack's tools come from .github/actions/cli-setup,
+# which also says which language and build mode CodeQL uses.
+name: cli codeql
+
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-codeql-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: cli codeql
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: setup
+        uses: ./.github/actions/cli-setup
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ steps.setup.outputs.codeql-language }}
+          build-mode: ${{ steps.setup.outputs.codeql-build-mode }}
+          queries: security-extended
+
+      - name: Build for CodeQL
+        if: steps.setup.outputs.codeql-build-mode == 'manual'
+        run: cli/scripts/build.sh
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: cli

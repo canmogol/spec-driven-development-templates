@@ -18,12 +18,13 @@ EXPECTED = {
     "backend/typescript": ("backend-codeql.yml", "analyze", {"languages": "javascript-typescript",
                                                              "build-mode": "none"}),
     "backend/rust": ("backend-codeql.yml", "analyze", {"languages": "rust", "build-mode": "none"}),
-    "frontend/react-vite": ("frontend.yml", "codeql", {"languages": "javascript-typescript", "build-mode": "none",
+    "frontend/react-vite": ("frontend-codeql.yml", "codeql", {"languages": "javascript-typescript",
+                                                              "build-mode": "none",
                                                        "source-root": "", "category": "frontend"}),
-    "cli/go": ("cli.yml", "codeql", {"languages": "go", "build-mode": "manual", "setup": "cli",
+    "cli/go": ("cli-codeql.yml", "codeql", {"languages": "go", "build-mode": "manual", "setup": "cli",
                                      "build": "cli/scripts/build.sh"}),
-    "cli/rust": ("cli.yml", "codeql", {"languages": "rust", "build-mode": "none", "build": ""}),
-    "cli/java-graalvm": ("cli.yml", "codeql", {"languages": "java-kotlin", "build-mode": "none", "build": ""}),
+    "cli/rust": ("cli-codeql.yml", "codeql", {"languages": "rust", "build-mode": "none", "build": ""}),
+    "cli/java-graalvm": ("cli-codeql.yml", "codeql", {"languages": "java-kotlin", "build-mode": "none", "build": ""}),
 }
 
 
@@ -79,7 +80,7 @@ class GeneratedJobsTest(unittest.TestCase):
                 self.assertRegex(got["init-ref"], r"^[0-9a-f]{40}$", part)
 
     def test_the_frontend_config_is_multi_line(self):
-        code, out, err = run(self.make("frontend/react-vite"), "frontend.yml", "codeql")
+        code, out, err = run(self.make("frontend/react-vite"), "frontend-codeql.yml", "codeql")
         self.assertEqual(0, code, err)
         self.assertIn("config<<CODEQL_JOB_EOF\npaths:\n  - frontend\npaths-ignore:\n", out)
         self.assertEqual("paths:\n  - frontend\npaths-ignore:\n  - frontend/node_modules", outputs(out)["config"])

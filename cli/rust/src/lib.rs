@@ -1,5 +1,8 @@
 //! The program's commands. They read parsed arguments and write to the writer they are given; process exits, child
-//! processes and network connections stay out (clippy.toml refuses them).
+//! processes and network connections stay out (clippy.toml refuses them). A client for the project's API goes in
+//! `apiclient`.
+
+pub mod apiclient;
 
 use std::io::{self, Write};
 

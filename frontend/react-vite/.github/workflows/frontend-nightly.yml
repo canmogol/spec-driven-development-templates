@@ -1,0 +1,38 @@
+# The frontend's nightly check: the dependency audit (which every pull request runs too, in frontend/check.sh), so an
+# advisory published after the last change still shows up.
+name: frontend nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: frontend
+
+jobs:
+  audit:
+    name: frontend audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+
+      # Reads package-lock.json only; fails on a high or critical advisory in any dependency, dev tools included.
+      - name: npm audit
+        run: npm audit --audit-level=high

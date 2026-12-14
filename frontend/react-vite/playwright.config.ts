@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Browser checks run in CI against `vite preview` of the production build. Chromium only: see README.md
 // ("Browsers") for why WebKit and Firefox are left out and how to add them.
 const port = 4173;
+// The stand-in backend (e2e/stand-in-api.ts) that `vite preview` proxies /health and /api to.
+const apiPort = 18080;
 const ci = process.env["CI"] !== undefined && process.env["CI"] !== "";
 
 export default defineConfig({
@@ -18,10 +20,19 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${String(port)}`,
-    url: `http://127.0.0.1:${String(port)}`,
-    reuseExistingServer: !ci,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `node e2e/stand-in-api.ts ${String(apiPort)}`,
+      url: `http://127.0.0.1:${String(apiPort)}/health`,
+      reuseExistingServer: !ci,
+      timeout: 30_000,
+    },
+    {
+      command: `npm run preview -- --host 127.0.0.1 --port ${String(port)}`,
+      url: `http://127.0.0.1:${String(port)}`,
+      env: { VITE_API_PROXY: `http://127.0.0.1:${String(apiPort)}` },
+      reuseExistingServer: !ci,
+      timeout: 60_000,
+    },
+  ],
 });

@@ -33,7 +33,7 @@ export async function fetchHealth(
       ...(signal ? { signal } : {}),
     });
   } catch {
-    throw new ApiError(`Could not reach the API at ${baseUrl}.`);
+    throw new ApiError(`Could not reach the API at ${baseUrl === "" ? "this site" : baseUrl}.`);
   }
   if (!response.ok) {
     throw new ApiError(`The API answered ${String(response.status)}.`);

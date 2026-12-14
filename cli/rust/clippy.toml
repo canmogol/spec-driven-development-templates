@@ -1,5 +1,6 @@
 # The architecture rule, as lints: the commands get their effects only through what `run` is given. Process exits,
-# child processes and network connections are refused everywhere; a test that needs one says so with an `allow`.
+# child processes and network connections are refused everywhere; a test that needs one says so with an `allow`, and
+# so does src/apiclient.rs, the one module meant to connect (a client for the project's API).
 disallowed-methods = [
   { path = "std::process::exit", reason = "return an ExitCode from main instead" },
   { path = "std::process::Command::new", reason = "the CLI starts no processes" },

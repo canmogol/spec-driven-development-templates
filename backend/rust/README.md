@@ -20,8 +20,8 @@ An HTTP API on [axum](https://github.com/tokio-rs/axum) and tokio.
 
 ```sh
 backend/check.sh                          # cargo fmt --check, clippy -D warnings, test, build
-cargo run --manifest-path backend/Cargo.toml   # serves on :8080
-curl -s 'localhost:8080/api/hello?name=Ada'
+cargo run --manifest-path backend/Cargo.toml   # serves on 127.0.0.1:8080
+curl -s '127.0.0.1:8080/api/hello?name=Ada'
 (cd backend && cargo deny check)          # as the nightly job runs it
 (cd backend && cargo mutants)             # mutation testing, as the nightly job runs it
 ```
@@ -30,6 +30,7 @@ curl -s 'localhost:8080/api/hello?name=Ada'
 
 | Variable | Default | Range |
 | --- | --- | --- |
+| `HOST` | 127.0.0.1 (this machine only) | An IP address; `0.0.0.0` or `::` in a container |
 | `PORT` | 8080 | 1–65535 |
 | `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
 

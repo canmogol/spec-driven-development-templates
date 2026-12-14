@@ -20,21 +20,14 @@ updates:
       npm-minor-patch:
         update-types: ["minor", "patch"]
         patterns: ["*"]
-  # The backend templates' own manifests; generated projects get backend/STACK/.github/dependabot.yml.
+  # The backend templates' own manifests; generated projects get backend/STACK/.github/dependabot.yml. backend/go is
+  # updated by hand: its module path holds {{REPO}}, which Go tools can't read (CONTRIBUTING.md).
   - package-ecosystem: maven
     directory: /backend/java
     schedule:
       interval: weekly
     groups:
       maven-minor-patch:
-        update-types: ["minor", "patch"]
-        patterns: ["*"]
-  - package-ecosystem: gomod
-    directory: /backend/go
-    schedule:
-      interval: weekly
-    groups:
-      gomod-minor-patch:
         update-types: ["minor", "patch"]
         patterns: ["*"]
   - package-ecosystem: npm

@@ -1,15 +1,15 @@
-# {{PROJECT_NAME}} — CLI
+# {{PROJECT_NAME}} — CLI (Go, cobra)
 
-`{{PROJECT_SLUG}}`, the command-line program: Go with [cobra](https://github.com/spf13/cobra), built as one static
+`{{CLI_NAME}}`, the command-line program: Go with [cobra](https://github.com/spf13/cobra), built as one static
 binary for linux-amd64 and linux-arm64.
 
 ## Use
 
 ```sh
-{{PROJECT_SLUG}} hello --name Ada          # Hello, Ada!
-{{PROJECT_SLUG}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
-{{PROJECT_SLUG}} --version                 # {{PROJECT_SLUG}} 0.1.0
-{{PROJECT_SLUG}} --help
+{{CLI_NAME}} hello --name Ada          # Hello, Ada!
+{{CLI_NAME}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
+{{CLI_NAME}} --version                 # {{CLI_NAME}} 0.1.0
+{{CLI_NAME}} --help
 ```
 
 ### Exit codes
@@ -37,8 +37,9 @@ Errors go to stderr, results to stdout. `scripts/smoke.sh` and the tests check e
 Go as `go.mod` names it. `staticcheck` and `govulncheck` are tools of this module (`go tool …`), pinned in `go.sum`.
 
 ```sh
+./check.sh                 # everything the CI job runs: scripts/check.sh, then scripts/release-check.sh
 scripts/check.sh           # tidy, verify, gofmt, vet, staticcheck, govulncheck, tests with -race, build, smoke run
-scripts/build.sh           # dist/{{PROJECT_SLUG}}
+scripts/build.sh           # dist/{{CLI_NAME}}
 scripts/release-check.sh   # the archive, SHA256SUMS and install.sh against the local build
 scripts/nightly.sh 1m      # fuzzing, as the nightly job runs it
 ```
@@ -46,7 +47,7 @@ scripts/nightly.sh 1m      # fuzzing, as the nightly job runs it
 ## Install a release
 
 ```sh
-curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh
+curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh
 sh install.sh --require-attestation
 ```
 

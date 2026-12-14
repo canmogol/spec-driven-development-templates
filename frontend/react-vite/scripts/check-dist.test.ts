@@ -44,6 +44,11 @@ describe("cspProblems", () => {
     },
   );
 
+  it("lets the page reach its own origin, or the API's origin only", () => {
+    expect(pagePolicy("")).toContain("connect-src 'self';");
+    expect(pagePolicy("https://api.example.invalid/v1")).not.toContain("connect-src 'self'");
+  });
+
   it("adds frame-ancestors only to the header policy", () => {
     expect(pagePolicy("https://api.example.invalid/v1")).toContain("connect-src https://api.example.invalid;");
     expect(pagePolicy("https://api.example.invalid")).not.toContain("frame-ancestors");

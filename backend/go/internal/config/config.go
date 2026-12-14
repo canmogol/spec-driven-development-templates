@@ -4,6 +4,8 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"time"
@@ -11,7 +13,8 @@ import (
 
 // Config holds the server's settings.
 type Config struct {
-	// Addr is the address the server listens on, from PORT (default 8080).
+	// Addr is the address the server listens on: HOST (an IP address, default 127.0.0.1, so only this machine can
+	// reach it; a container sets 0.0.0.0) and PORT (default 8080).
 	Addr string
 	// MaxNameLength is the longest name /api/hello accepts, in characters, from MAX_NAME_LENGTH (default 64).
 	MaxNameLength int
@@ -26,6 +29,10 @@ func FromEnv() (Config, error) {
 
 // Load reads the settings through getenv, so tests can pass their own values.
 func Load(getenv func(string) string) (Config, error) {
+	host, err := address(getenv, "HOST", "127.0.0.1")
+	if err != nil {
+		return Config{}, err
+	}
 	port, err := number(getenv, "PORT", 8080, 1, 65535)
 	if err != nil {
 		return Config{}, err
@@ -39,10 +46,22 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
-		Addr:          fmt.Sprintf(":%d", port),
+		Addr:          net.JoinHostPort(host, strconv.Itoa(port)),
 		MaxNameLength: maxName,
 		ReadTimeout:   time.Duration(timeout) * time.Second,
 	}, nil
+}
+
+func address(getenv func(string) string, key, fallback string) (string, error) {
+	raw := getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	ip, err := netip.ParseAddr(raw)
+	if err != nil || ip.Zone() != "" {
+		return "", fmt.Errorf("%s=%q: want an IP address (127.0.0.1, 0.0.0.0, ::)", key, raw)
+	}
+	return ip.String(), nil
 }
 
 func number(getenv func(string) string, key string, fallback, lowest, highest int) (int, error) {

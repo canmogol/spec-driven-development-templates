@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packs a built binary for a release: OUTDIR/{{PROJECT_SLUG}}-TARGET.tar.gz holding {{PROJECT_SLUG}}-TARGET/ with the
+# Packs a built binary for a release: OUTDIR/{{CLI_NAME}}-TARGET.tar.gz holding {{CLI_NAME}}-TARGET/ with the
 # binary, cli/README.md as README.md and the repository's LICENSE when it has one. Two runs on the same binary give
 # the same bytes (sorted names, fixed times and owners, gzip without a timestamp).
 # Usage: scripts/package.sh BIN TARGET OUTDIR    (TARGET: linux-amd64 or linux-arm64); prints the archive's path
@@ -9,7 +9,7 @@ if [ $# -ne 3 ]; then
   exit 2
 fi
 bin=$1 target=$2 out=$3
-name="{{PROJECT_SLUG}}"
+name="{{CLI_NAME}}"
 case "$target" in
   linux-amd64 | linux-arm64) ;;
   *) echo "package.sh: unknown target $target (linux-amd64, linux-arm64)" >&2; exit 2 ;;

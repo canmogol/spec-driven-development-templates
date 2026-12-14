@@ -1,15 +1,10 @@
-# The backend's heavier checks: known vulnerabilities (govulncheck) nightly and when the module files change, and
-# fuzzing nightly. Neither blocks ordinary pull requests.
+# The backend's nightly checks: known vulnerabilities (govulncheck, which every pull request runs too through
+# backend/check.sh), so an advisory published after the last change still shows up, and fuzzing.
 name: backend nightly
 
 on:
   schedule:
     - cron: "23 3 * * *"
-  pull_request:
-    paths:
-      - backend/go.mod
-      - backend/go.sum
-      - .github/workflows/backend-nightly.yml
   workflow_dispatch:
 
 permissions:
@@ -42,7 +37,6 @@ jobs:
 
   fuzz:
     name: backend fuzz
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:

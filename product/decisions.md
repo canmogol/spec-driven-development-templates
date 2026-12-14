@@ -26,6 +26,14 @@ Last updated: 2026-12-14
 | D-013 | No generated project needs a secret: the Java vulnerability scans are osv-scanner on a CycloneDX list, not OWASP dependency-check | Accepted |
 | D-014 | Toolchain pins and the CLI manifests are updated by hand; a nightly check against the official release feeds is the signal | Accepted |
 | D-015 | The templates' CI runs each stack's CodeQL job on its generated project, with nothing uploaded | Accepted |
+| D-016 | `new-project.sh --into` applies the templates to an existing repository: LICENSE kept, README replaced, `.gitignore` merged, any other clash refused | Accepted |
+| D-017 | `--repo` and `--cli-name` fill `{{REPO}}` and `{{CLI_NAME}}`: install URLs, `github.com/OWNER/NAME/TYPE` Go module paths, the CLI's command | Accepted |
+| D-018 | The frontend calls the backend on its own origin; Vite's dev and preview servers proxy `/health` and `/api`; no CORS in the backends | Accepted |
+| D-019 | Every backend listens on `127.0.0.1` by default, with a range-checked `HOST` setting | Accepted |
+| D-020 | A `Draft` spec needs only `spec.md`; past Draft, a constitution Pass is `Yes`, `—` or `Exception (...)` | Accepted |
+| D-021 | One layout for every stack: `TYPE.yml`, `TYPE-codeql.yml`, `TYPE-nightly.yml`, `TYPE/check.sh`, and table fragments for the testing index, threat model and tech stack | Accepted |
+| D-022 | The toolchain check compares Maven within its pinned major line (amends D-014) | Accepted |
+| D-023 | Phase 0 items are checkable: `protect_branch.py --verify` is read-only and open to agents (amends D-011); the agent hook is a developer's step | Accepted |
 
 ---
 
@@ -203,6 +211,137 @@ settings in the matrix.
 
 **Source.** User, 2026-12-14; spec 005.
 
+## D-016 — Applying the templates to an existing repository
+
+**Decision.** `scripts/new-project.sh --into EXISTING` generates into a temporary folder, then copies into the top
+folder of a git repository whose work tree is clean. A path the templates don't write (LICENSE, anything else) is
+kept; `README.md` is replaced, the old one staying in git history; `.gitignore` keeps its lines and gets the
+template's missing patterns appended; any other path both have, or a file where the templates need a folder, refuses
+the run before anything is written. The default branch is the clone's current branch and `{{REPO}}` its GitHub
+`origin`, unless `--default-branch` or `--repo` say otherwise. `--git` then only sets `core.hooksPath`. The "Next:"
+output prints each decision and says "add a LICENSE" when there is none.
+
+**Why.** The usual start is `gh repo create` with a README, LICENSE and `.gitignore`, then a clone; copying a
+generated tree over it by hand meant deciding file by file. A clean tree makes the result one reviewable diff.
+
+**Rejected.** Merging other files (`.github/` contents, docs) automatically: a wrong merge is worse than a refusal;
+a `--license` option: choosing a license is the owner's call, and GitHub offers one when the repository is made.
+
+**Source.** The To Do app's template feedback (items 3, 21); lead's brief, 2026-12-14; spec 006.
+
+## D-017 — The repository path and the CLI's name
+
+**Decision.** `--repo OWNER/NAME` fills `{{REPO}}`: the CLI's install URLs and attestation commands, and the Go module
+paths `github.com/OWNER/NAME/backend` and `github.com/OWNER/NAME/cli`. Without it, `--into` reads the GitHub `origin`
+remote, else `OWNER/<slug>` is used and the output says to replace it. `--cli-name` fills `{{CLI_NAME}}`, the command
+and binary name of every CLI stack (default: the slug without dashes, `todo` for "To Do"); the slug stays the
+package or artifact name. Because `backend/go/go.mod` now holds a placeholder, it is updated by hand like the CLI
+manifests, with govulncheck on every generated project's PR as the safety net.
+
+**Why.** A README with `OWNER/REPO` and module paths that differ by part (`backend` against `to-do/cli`) needed a hand
+fix in every project; a repository name is often a poor command name.
+
+**Rejected.** Asking for the repository interactively; a valid stand-in module path that the generator rewrites (a
+second substitution rule next to the placeholders).
+
+**Source.** The To Do app's template feedback (items 6, 7); lead's brief, 2026-12-14; spec 006.
+
+## D-018 — The frontend reaches the backend on its own origin
+
+**Decision.** The page's default API base URL is empty: it calls `/health` and `/api/...` on its own origin. Vite's
+dev server and `vite preview` proxy those paths to `VITE_API_PROXY` (default `http://127.0.0.1:8080`, where every
+backend listens), and the CSP's `connect-src` is `'self'`. In production the page and the API share one origin
+behind a reverse proxy. An API on another origin is still possible (`VITE_API_URL` at build time, `connect-src` that
+origin), but then CORS is the project's own spec. A browser check goes through the preview proxy to a stand-in
+backend; the templates' `fullstack` CI job runs the Go backend and the built frontend together.
+
+**Why.** One change in one template instead of an `ALLOWED_ORIGINS` setting kept in step across four backend
+stacks; no cross-origin policy to get wrong; same-origin keeps the CSP at `'self'` and leaves cookies simple when a
+project adds sign-in.
+
+**Rejected.** CORS with an allowed-origins setting in every backend (four implementations and their tests for a
+setting most projects deploy without); calling the backend's absolute URL by default (the parts didn't work
+together, the To Do app's item 5).
+
+**Source.** The To Do app's template feedback (items 5, 22); chosen in spec 006 as the lead's brief asked,
+2026-12-14.
+
+## D-019 — Backends listen on 127.0.0.1 by default
+
+**Decision.** Every backend stack listens on `127.0.0.1` unless `HOST` says otherwise; `HOST` takes an IP address
+only (`0.0.0.0` or `::` in a container), checked by a test in Go, TypeScript and Rust; the Java stack sets
+`server.address=${HOST:127.0.0.1}`, which a test reads. `PORT` stays 8080.
+
+**Why.** The sample has no authentication; listening on every interface by default exposes it on any network the
+developer's machine joins.
+
+**Rejected.** A hostname as `HOST` (resolution at start-up, and `localhost` may resolve to `::1` only).
+
+**Source.** The To Do app's template feedback (item 18); lead's brief, 2026-12-14; spec 006.
+
+## D-020 — Draft specs and Pass values
+
+**Decision.** `scripts/check_specs.py` accepts a spec folder with only `spec.md` while its status is `Draft` (the
+`Status:` line and acceptance criteria are still checked); from `In progress` on, `plan.md` and `tasks.md` must exist.
+Past Draft, every constitution Pass is `Yes`, `—` or `Exception (<reason>)`; `Pending`, `TBD`, `?` or an empty cell
+fails. In a Draft an open Pass is allowed; `No` never is. A Draft merged ahead of its branch is resumed by creating
+`NNN-<slug>` from the default branch.
+
+**Why.** The flow has three rounds; requiring all three files forced stub plans with `Pending` rows, which the old
+check (anything not starting with "no") let through.
+
+**Source.** The To Do app's template feedback (items 4, 19); lead's brief, 2026-12-14; spec 006.
+
+## D-021 — One layout for every stack
+
+**Decision.** Every stack follows the conventions in `AGENTS.md` (Stack folders): workflows `TYPE.yml` (pull
+requests), `TYPE-codeql.yml` and `TYPE-nightly.yml`; one `TYPE/check.sh` that runs everything the PR job runs and
+that the job calls; a display name in the README's first line; Dependabot groups prefixed with the part; testing rows
+named `Layer (part)`, with one API-contract row owned by the backend. A stack may ship `testing.md`,
+`threat-model.md` and `tech-stack.md`, whose table rows the generator merges into the project's files; a table that
+gets rows loses its `<placeholder>` rows, and threat IDs `T-NN` are numbered after the common ones. Tech stack rows
+name the file that pins a version, not the number. `CONTRIBUTING.md` lists each part's `check.sh`.
+`scripts/check_generated.py` fails on a placeholder a part leaves in its Markdown or in a table it fills; the
+project's `scripts/check_placeholders.py` lists the rest, as warnings until Phase 0 is ticked and errors after.
+Both Go stacks run `go mod tidy -diff` and govulncheck on every PR. The composite action's folder joins the root
+github-actions Dependabot entry.
+
+**Why.** Three layouts for the same concerns were hard to learn and to write rules about; generic rows above real
+ones, and docs that a part could fill but didn't, left work in every project.
+
+**Rejected.** Version numbers in the tech stack (they drift from the lockfiles Dependabot moves); budgeting only the
+app's own JavaScript chunk (the user downloads React too; the budget is 100 kB, about 30 kB above the template).
+
+**Source.** The To Do app's template feedback (items 8, 9, 11 to 17); lead's brief, 2026-12-14; spec 006.
+
+## D-022 — Maven compared within its major line
+
+**Decision.** `check_toolchains.py` compares the Maven wrapper's version with the newest release of the same major
+line (3.x with the newest 3.x). A newer major is named in the report and never fails the check. Amends D-014, which
+compared with the newest release of any line.
+
+**Why.** A major Maven upgrade changes plugins and behaviour; it stays a deliberate choice, not a nightly failure the
+day it ships.
+
+**Source.** User, 2026-12-14 (spec 005's open question); spec 006.
+
+## D-023 — Checkable Phase 0
+
+**Decision.** A generated project's Phase 0 has items a tool can prove: `core.hooksPath` is `.githooks`; branch
+protection passes `scripts/protect_branch.py --verify`, which only reads the protection and names what is missing;
+the docs have no placeholders left. The agent hook is a developer's step: the developer copies
+`scripts/agent-settings.json` into the agent's own settings, which are not committed, and ticks the item. The agent
+hook allows `protect_branch.py --verify` (amends D-011, which allowed only `--dry-run`). The Phase 0 gate points at
+`scripts/tests/test_guard.py`, which proves the hooks refuse a commit on the default branch and an attribution line.
+The project's first spec carries its own changelog entry.
+
+**Why.** An item no tool can check, and that an agent may not tick, kept Phase 0 open for ever.
+
+**Rejected.** Letting an agent change its own settings; committing a tool-named settings folder to a vendor-neutral
+project.
+
+**Source.** The To Do app's template feedback (items 10, 20, 23); lead's brief, 2026-12-14; spec 006.
+
 ---
 
 ## Questions and answers
@@ -224,3 +363,11 @@ settings in the matrix.
 | Q13 | May a generated check need a secret? | No; osv-scanner replaces OWASP dependency-check | Sets the Java scans | D-013 |
 | Q14 | How do hand-kept toolchains and manifests stay current? | A nightly check against the official release feeds | Sets `check_toolchains.py` | D-014 |
 | Q15 | Does the templates' CI run the stacks' CodeQL jobs? | Yes, one matrix job, nothing uploaded | Sets the `codeql` job | D-015 |
+| Q16 | How are the templates applied to a repository made on GitHub? | `--into`: keep LICENSE, replace README, merge `.gitignore`, refuse other clashes | Sets the generator | D-016 |
+| Q17 | Where do the repository path and the CLI's name come from? | `--repo` (or the clone's origin) and `--cli-name` | Sets placeholders and Go module paths | D-017 |
+| Q18 | CORS in every backend, or a dev proxy? | Same origin with Vite's proxy | Sets how the parts talk | D-018 |
+| Q19 | Which address does a backend listen on? | 127.0.0.1, `HOST` to change it | Sets every backend's settings | D-019 |
+| Q20 | Can a spec be reviewed before its plan? | Yes, as `Draft` with only `spec.md` | Sets `check_specs.py` | D-020 |
+| Q21 | One file layout for every stack? | Yes: three workflows, one `check.sh`, table fragments | Sets the stacks and the generator | D-021 |
+| Q22 | Maven 4 the night it ships: fail or not? | Not: compare within the pinned major line | Sets `check_toolchains.py` | D-022 |
+| Q23 | How does Phase 0 close? | Items a tool checks; `--verify` for branch protection | Sets the roadmap template and the guard | D-023 |

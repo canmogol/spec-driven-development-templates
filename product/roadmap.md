@@ -31,6 +31,7 @@ Spec: `../specs/001-process-core/`
 ## Phase 3 — First real use
 
 - [ ] A To Do app with `backend/`, `frontend/` and `cli/` in one repository, generated from these templates
+- [x] The setup lessons (the To Do app's template feedback, items 1 to 23) folded back into the templates (specs `../specs/005-follow-ups/`, `../specs/006-todo-lessons/`)
 - [ ] Lessons from it folded back into the templates
 
 **Gate:** the To Do app reaches its first release through the spec flow alone.
