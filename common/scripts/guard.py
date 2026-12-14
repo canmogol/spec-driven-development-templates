@@ -116,7 +116,10 @@ def pre_commit():
         print(f"guard: no commits on {b}; make a branch (NNN-<slug>) and open a pull request", file=sys.stderr)
         return 1
     script = os.path.join(HERE, "check_lockfiles.py")
-    return subprocess.run([sys.executable, "-I", script, top(cwd)], check=False).returncode
+    p = subprocess.run([sys.executable, "-I", script, top(cwd)], capture_output=True, text=True, check=False)
+    if p.returncode:
+        sys.stderr.write(p.stdout + p.stderr)
+    return p.returncode
 
 
 def pre_push(remote, stdin):
