@@ -20,9 +20,9 @@ Last updated: 2026-12-14
 | --- | --- |
 | common | 112 |
 | type | 47 |
-| stack | 66 |
+| stack | 67 |
 | Source-only | 25 |
-| **All** | **250** |
+| **All** | **251** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -357,3 +357,9 @@ New items from the To Do app's template feedback (items 24 to 42), each triaged 
 | Dev and preview servers on `127.0.0.1` with pinned ports and `strictPort`; docs name no other host | stack: react-vite | Done: `frontend/react-vite/scripts/servers.ts` and its test (D-030) |
 | A form for the page's action; test helpers for `fetch` stubs | stack: react-vite | Done: `frontend/react-vite/src/App.tsx`, `src/test-fetch.ts` |
 | The source project named once, as a link; its name kept out of the templates by a check | common | Done: this file, `scripts/check_source_name.py` (D-031) |
+
+## 15. CodeQL and the Maven wrapper (spec 009)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| The Maven release the wrapper downloads cached in CI, keyed on `maven-wrapper.properties`; four tries with back-off | stack: java | Done: Java's `backend-setup`, the Java CLI's `cli-setup`, their check scripts (D-033) |

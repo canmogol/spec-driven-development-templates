@@ -61,6 +61,7 @@ async fn a_real_server_answers() {
         .unwrap();
     let mut reply = String::new();
     stream.read_to_string(&mut reply).await.unwrap();
-    assert!(reply.starts_with("HTTP/1.1 200 OK\r\n"), "{reply}");
-    assert!(reply.ends_with(r#"{"status":"ok"}"#), "{reply}");
+    // The reply came over the network: no assert message prints it (CodeQL's rust/log-injection).
+    assert!(reply.starts_with("HTTP/1.1 200 OK\r\n"), "the reply is not a 200 OK");
+    assert!(reply.ends_with(r#"{"status":"ok"}"#), "the body is not the ok status");
 }

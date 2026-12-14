@@ -11,3 +11,10 @@ runs:
         java-version: "25"
         cache: maven
         cache-dependency-path: backend/pom.xml
+
+    # The Maven release ./mvnw downloads (checked by SHA-256 when it is fetched), so a run needs Maven Central only for
+    # dependencies, not for Maven itself.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper/dists
+        key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}

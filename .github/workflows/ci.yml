@@ -176,6 +176,13 @@ jobs:
           cache: maven
           cache-dependency-path: backend/java/pom.xml
 
+      # The Maven release ./mvnw downloads, as backend/java's backend-setup action caches it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.name == 'backend-java'
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ hashFiles('backend/java/.mvn/wrapper/maven-wrapper.properties') }}
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: matrix.name == 'backend-go'
         with:
@@ -296,6 +303,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    # Full results on pull requests too: by default CodeQL reports only findings in a PR's changed lines, and the
+    # generated project is never in the diff, so a finding showed up only on master's push run (D-033).
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     strategy:
       fail-fast: false
       matrix:
@@ -356,6 +367,9 @@ jobs:
         with:
           category: ${{ steps.job.outputs.category }}
           upload: never
+          # Nothing leaves the job: on master's pushes the database upload would be refused (no security-events
+          # permission) after four retries.
+          upload-database: false
           output: ${{ runner.temp }}/sarif
 
       # The sample code must be clean: a finding here would make every new project's first pull request red.

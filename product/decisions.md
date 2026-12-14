@@ -43,6 +43,7 @@ Last updated: 2026-12-14
 | D-030 | The frontend's CI build calls its own origin; `connect-src` is `'self'` or one origin; dev and preview run on `127.0.0.1` with pinned ports | Accepted |
 | D-031 | The source project is named once, as a link, in the inventory; its name never appears in the templates, and a CI check enforces it | Accepted |
 | D-032 | This repository's branch protection requires one check, `ci`, a job that needs every other CI job; a lint keeps its `needs:` complete | Accepted |
+| D-033 | The templates' `codeql` job runs full analysis on pull requests and uploads no database; the Maven wrapper's download is cached | Accepted |
 
 ---
 
@@ -489,6 +490,26 @@ every `skipped` as a pass (a job skipped by a broken `if:` would pass unseen).
 
 ---
 
+## D-033 — Full CodeQL analysis on pull requests; the wrapper's Maven cached
+
+**Decision.** The templates' `codeql` job sets `CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"` and
+`upload-database: false`. Sample code fixes a finding at its source (the Rust test's assert messages) rather than
+excluding tests from analysis. Java's setup actions, and the templates' `generate (backend-java)` job, cache
+`~/.m2/wrapper/dists` keyed on `maven-wrapper.properties`; the check scripts try the wrapper four times, 15, 30 and
+60 seconds apart.
+
+**Why.** Master's push runs failed on two `rust/log-injection` findings that PRs never reported: diff-informed
+analysis keeps only findings in a PR's changed lines, and a generated project is never in the diff. The database
+upload, tried on default-branch pushes only, is refused without `security-events: write` and only costs time.
+Maven Central refused a runner the wrapper's three tries in a row.
+
+**Rejected.** `security-events: write` on the job (it would upload generated projects' databases into this
+repository's code scanning); `paths-ignore` for tests (a generated project's own CodeQL would still raise the alert).
+
+**Source.** The lead, 2026-12-14; spec 009.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -525,3 +546,4 @@ every `skipped` as a pass (a job skipped by a broken `if:` would pass unseen).
 | Q30 | Which API does the frontend's CI build call? | Its own origin, never a repository variable | Sets the frontend job | D-030 |
 | Q31 | May the source project's name appear in the templates? | No; the inventory links it once | Sets the inventory and a lint check | D-031 |
 | Q32 | Which checks does this repository's branch protection require? | `ci` alone, a gate that needs every job; only listed jobs may be skipped | Sets `ci.yml`, `.github/required-checks` and a lint check | D-032 |
+| Q33 | Why did master's `codeql (backend/rust)` fail while PRs passed? | Diff-informed analysis hid two findings on PRs; full analysis in the templates' job, the finding fixed, no database upload | Sets the `codeql` job and the Rust test | D-033 |
