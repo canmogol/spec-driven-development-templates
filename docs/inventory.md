@@ -18,9 +18,9 @@ Last updated: 2026-12-14
 | --- | --- |
 | common | 86 |
 | type | 33 |
-| stack | 29 |
+| stack | 41 |
 | JHarness-only | 25 |
-| **All** | **173** |
+| **All** | **185** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -111,7 +111,7 @@ Last updated: 2026-12-14
 | Test terminal and browser work on Linux and macOS machines | JHarness-only | Linux only for now; revisit with macOS CI |
 | The interactive prompt never blocks | JHarness-only | A TUI product rule |
 | Test tmux sessions get unique names and exact targets | type: cli | For interactive CLI checks |
-| Browser checks run on request and before releases, never in CI | type: frontend | Default for the browser check; open question |
+| Browser checks run on request and before releases, never in CI | type: frontend | Changed: they run in CI on every PR (user, 2026-12-14); `frontend/react-vite/e2e/` (spec 003) |
 
 ## 4. GitHub (`.github/`)
 
@@ -173,7 +173,7 @@ Last updated: 2026-12-14
 | `homebrew-formula.sh` | type: cli | Later, with macOS |
 | `tui-pty-check.py`: drive the binary through a pseudo-terminal with recorded input | type: cli | Interactive CLIs |
 | `tui-tmux-check.py`: manual check at several terminal sizes | type: cli | Manual check |
-| `viewer-check.mjs`: manual browser check of the web view | type: frontend | Browser check |
+| `viewer-check.mjs`: manual browser check of the web view | type: frontend | Done: Playwright checks in CI, `frontend/react-vite/e2e/` (spec 003) |
 | `p3-gate.sh`: a phase gate as a script that prints one line per check | common | Pattern: gates are scripts or recorded runs |
 | `eval.py`: agent evals on real repo tasks | JHarness-only | Scores a coding agent |
 | `helper-cases.py`, `helper-case-sets.sh` | JHarness-only | The local reviewer model |
@@ -187,7 +187,7 @@ Last updated: 2026-12-14
 | A testing index: every test and check, where it runs, what it fails on | common | `common/docs/testing/README.md` (JHarness planned one, spec 162) |
 | "Not done and why" for tests and checks not written | common | Same |
 | `manual-checks.md`: checks that need a person, when to run them, a results table | common | Section of `common/docs/testing/README.md` |
-| Manual browser checks at several widths, by browser | type: frontend | `frontend/` |
+| Manual browser checks at several widths, by browser | type: frontend | Done: three widths in the CI checks; Firefox and Safari by hand (`frontend/react-vite/testing.md`, spec 003) |
 | Manual terminal checks at several sizes | type: cli | `cli/` |
 | `security-suites.md`: a catalogue of attack cases, each asserting containment | common | Pattern: `common/docs/threat-model.md` threats with their tests |
 | Canary secrets (fake home, `.env`) checked absent from every output after each case | type: backend | Also cli: leak tests with canaries |
@@ -236,3 +236,22 @@ Last updated: 2026-12-14
 | Empty attribution in the agent settings | common | `common/scripts/agent-settings.json` |
 | Hook refusing writes into a local output folder of one machine | JHarness-only | One machine's layout |
 | Hook refusing actions online in the user's name | common | A rule in `common/AGENTS.md`; no hook yet (Not done: needs per-tool knowledge) |
+
+## 9. Frontend stack: react-vite (spec 003)
+
+New items, not in the source project's frontend (a single hand-written viewer page), chosen for a Vite app.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Vite + React + TypeScript, `tsc -b` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` | stack: react-vite | Done: `frontend/react-vite/tsconfig*.json` |
+| ESLint strict type-checked with react-hooks and jsx-a11y, `--max-warnings=0`, no `dangerouslySetInnerHTML` | stack: react-vite | Done: `frontend/react-vite/eslint.config.ts` |
+| Prettier `--check` | stack: react-vite | Done: `frontend/react-vite/.prettierrc.json` |
+| Vitest + Testing Library unit tests; fast-check for the response parser | stack: react-vite | Done: `frontend/react-vite/src/*.test.ts(x)` |
+| Node pinned in `.nvmrc`; exact versions; `npm ci` with install scripts off | stack: react-vite | Done: `frontend/react-vite/.nvmrc`, `.npmrc` |
+| API base URL from `VITE_API_URL` at build time, validated, with an error state on the page | stack: react-vite | Done: `frontend/react-vite/src/config.ts`, `App.tsx` |
+| Content-Security-Policy meta tag with no unsafe sources, and the header to serve | stack: react-vite | Done: `frontend/react-vite/scripts/csp.ts`, README |
+| A check that the build has no inline script, handler or `javascript:` URL, and a strict CSP | stack: react-vite | Done: `frontend/react-vite/scripts/check-dist.ts` |
+| Bundle size budget (gzip) with the sizes in the job summary | stack: react-vite | Done: same script |
+| Playwright on Chromium against `vite preview`, axe scan, screenshots and traces of failures as an artifact, browsers cached by Playwright version | stack: react-vite | Done: `frontend/react-vite/e2e/`, `.github/workflows/frontend.yml` |
+| `npm audit --audit-level=high` on every PR and nightly; CodeQL `javascript-typescript` | stack: react-vite | Done: `frontend/react-vite/.github/workflows/frontend.yml` |
+| Dependabot `npm`, minor and patch grouped, React and Vite each grouped | stack: react-vite | Done: `frontend/react-vite/.github/dependabot.yml` |

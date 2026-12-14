@@ -10,3 +10,12 @@ updates:
       actions:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+  # The frontend template's own lockfile; generated projects get frontend/react-vite/.github/dependabot.yml.
+  - package-ecosystem: npm
+    directory: /frontend/react-vite
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
