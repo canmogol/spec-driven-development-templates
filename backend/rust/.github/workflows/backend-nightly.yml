@@ -1,0 +1,65 @@
+# The backend's heavier checks: cargo-deny (RustSec advisories, licenses, bans, sources) nightly and when the Cargo
+# files change, and cargo-mutants nightly (fails on a mutant the tests miss). Neither blocks ordinary pull requests.
+name: backend nightly
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  pull_request:
+    paths:
+      - backend/Cargo.toml
+      - backend/Cargo.lock
+      - backend/deny.toml
+      - .github/workflows/backend-nightly.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-nightly-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  dependencies:
+    name: backend dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install-action checks each tool's download against the checksum it pins.
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: cargo deny
+        run: cargo deny check
+
+  mutation:
+    name: backend mutation
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: cargo mutants
+        run: cargo mutants --cargo-arg=--locked

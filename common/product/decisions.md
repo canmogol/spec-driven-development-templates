@@ -13,7 +13,7 @@ Last updated: {{DATE}}
 | ID | Decision | Status |
 | --- | --- | --- |
 | D-001 | Start from the spec-driven development templates: the common process core plus {{PARTS_LIST}} | Accepted |
-| D-002 | The agent that writes a spec merges its pull request once every CI check passes and it is `MERGEABLE` | Accepted |
+| D-002 | Who merges a green pull request is the `merge:` setting in `AGENTS.md`; it starts as `{{MERGE}}` | Accepted |
 
 ---
 
@@ -28,20 +28,24 @@ the parts {{PARTS_LIST}}.
 
 **Source.** Project start, {{DATE}}.
 
-## D-002 — The agent that writes a spec merges green pull requests
+## D-002 — Who merges green pull requests: `merge: {{MERGE}}`
 
-**Decision.** The agent that wrote the spec merges its pull request with a merge commit (`gh pr merge --merge`) when
-every CI check passes, GitHub reports it `MERGEABLE` against the current default branch, its tasks are ticked and any
-PR it depends on is merged. Other open PRs get the default branch merged in only when they conflict. Never `--admin`,
-never a push to the default branch.
+**Decision.** `AGENTS.md`'s `merge:` setting says who merges; it starts as `{{MERGE}}`.
 
-**Why.** Waiting for a person's merge after every green PR holds the queue; the finished spec's docs say what changed,
-so they can be read after the merge.
+- `agent`: the agent that wrote the spec merges its pull request with a merge commit (`gh pr merge --merge`) when
+  every CI check passes, GitHub reports it `MERGEABLE` against the current default branch, its tasks are ticked and
+  any PR it depends on is merged. Other open PRs get the default branch merged in only when they conflict.
+- `person`: the agent stops when the PR is ready and says so; a person merges. The agent hook refuses `gh pr merge`.
+
+Either way: never `--admin`, never a push to the default branch.
+
+**Why.** With `agent`, a green PR doesn't wait in a queue for a person; the finished spec's docs say what changed, so
+they can be read after the merge. `person` is there for projects where a person must see each change first.
 
 **Rejected.** Merging with a failing check; squash or rebase merges; merging master into every PR after each merge (it
 re-runs CI for nothing).
 
-**Source.** Project start, {{DATE}}. Change it here if a person merges.
+**Source.** Project start, {{DATE}}. To switch, change the `merge:` line in `AGENTS.md` and amend this decision.
 
 ---
 
@@ -49,4 +53,4 @@ re-runs CI for nothing).
 
 | # | Question | Answer | Why it mattered | Decision |
 | --- | --- | --- | --- | --- |
-| Q1 | Who merges green pull requests? | The agent that wrote the spec, under the conditions in D-002 | Merges waited on a person | D-002 |
+| Q1 | Who merges green pull requests? | `merge: {{MERGE}}` in `AGENTS.md`, under the conditions in D-002 | Merges waited on a person | D-002 |

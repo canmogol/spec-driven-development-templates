@@ -9,6 +9,18 @@ Guidance for coding agents and people working in this repository.
 The repository is planned with spec-driven development. **The docs in this repo are the source of truth**; nothing
 outside it (chat notes, older design docs) overrides them.
 
+## Settings
+
+```text
+merge: {{MERGE}}
+```
+
+| Setting | Values | Meaning |
+| --- | --- | --- |
+| `merge:` | `agent`, `person` | Who merges a green pull request (step 7): the agent that wrote the spec, or a person. With `person`, the agent stops at step 6, says the PR is ready, and `scripts/guard.py` refuses `gh pr merge`. |
+
+Change a setting through a decision (`product/decisions.md`, D-002 for `merge:`).
+
 ## Read first
 
 | File | Why |
@@ -84,8 +96,10 @@ row, a `## D-NNN — <Title>` section (**Decision.**, **Why.**, **Rejected.**, *
 
 ### 7. Merge
 
-The agent that wrote the spec merges the pull request (`gh pr merge --merge`) when all of these hold, unless
-`product/decisions.md` says a person merges:
+With `merge: person` (see Settings), stop here: say the PR is ready, with its checks, and a person merges it.
+
+With `merge: agent`, the agent that wrote the spec merges the pull request (`gh pr merge --merge`) when all of these
+hold:
 
 1. Every CI check passes.
 2. GitHub reports the PR `MERGEABLE` against the current `{{DEFAULT_BRANCH}}`. Conflicts are fixed on the branch.
@@ -115,6 +129,9 @@ branch, a pull request and green CI.
 | Every manifest has its lockfile; no floating versions | `.githooks/pre-commit`, the CI `lockfiles` step |
 | Every action pinned to a full commit SHA with a `# vX.Y.Z` comment | The CI `action pins` step |
 | Every AC traced to a task; every constitution article answered | The CI `specs` step |
+| Every name in `.github/required-checks` is a pull-request job | The CI `required checks` step |
+| `merge: person` means no `gh pr merge` by an agent | The agent hook |
+| Branch protection is set by a developer, never an agent | The agent hook refuses `scripts/protect_branch.py` (but `--dry-run`) and `gh api` changes to branch protection |
 
 Turn the guards on once per clone:
 
@@ -123,6 +140,18 @@ Turn the guards on once per clone:
    file. It runs `scripts/guard.py agent-hook` before every shell command and blocks (exit 2) what the rules forbid.
 
 A refusal from a guard means change the action, not the guard. A guard rule changes only through a decision.
+
+## Branch protection
+
+GitHub enforces the same rules on the server once a developer turns branch protection on. A developer runs this,
+never an agent, after the first push (`--dry-run` prints the `gh api` calls first):
+
+```sh
+python3 -I scripts/protect_branch.py
+```
+
+It requires a pull request and every check in `.github/required-checks` on `{{DEFAULT_BRANCH}}`, and refuses force
+pushes and deleting the branch. A part that adds a required job adds its name to that file.
 
 ## Commits and pull requests
 

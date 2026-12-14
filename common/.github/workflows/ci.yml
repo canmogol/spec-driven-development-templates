@@ -77,6 +77,9 @@ jobs:
       - name: specs
         run: python3 -I scripts/check_specs.py .
 
+      - name: required checks
+        run: python3 -I scripts/check_required_checks.py .
+
       # Dependabot's bodies quote upstream release notes, which the project doesn't write.
       - name: attribution
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'

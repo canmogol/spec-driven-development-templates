@@ -1,0 +1,10 @@
+# The architecture rules: each side effect has one owner. `clippy -D warnings` fails on a use anywhere else; the owner
+# allows it with `#[allow(clippy::disallowed_methods)]` and a comment that says why.
+disallowed-methods = [
+  { path = "std::env::var", reason = "read the environment in src/config.rs only" },
+  { path = "std::env::var_os", reason = "read the environment in src/config.rs only" },
+  { path = "std::env::vars", reason = "read the environment in src/config.rs only" },
+  { path = "std::process::Command::new", reason = "start processes in one module, with argument lists" },
+  { path = "std::net::TcpStream::connect", reason = "outbound connections go through one module" },
+  { path = "tokio::net::TcpStream::connect", reason = "outbound connections go through one module" },
+]

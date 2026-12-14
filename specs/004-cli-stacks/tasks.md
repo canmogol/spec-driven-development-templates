@@ -19,7 +19,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T008 Templates CI: lint and pins of the CLI files, `cli` job per stack, Dependabot directories (AC-09)
 
 ## Group 4 — Docs
-- [x] T009 `testing.md` rows, inventory, D-008, roadmap, CLI READMEs (AC-10)
+- [x] T009 `testing.md` rows, inventory, D-012, roadmap, CLI READMEs (AC-10)
 - [ ] T010 CI green (AC-01 to AC-10)
 
 ## Traceability

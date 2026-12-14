@@ -33,7 +33,7 @@ attestations and an `install.sh` that checks both. Linux only (linux-amd64, linu
 | AC-07 | Nightly only: Go fuzzing, cargo-mutants, PIT (80%), dependency-check and a `--future-defaults=all` native report. |
 | AC-08 | `new-project.sh --part cli/STACK` adds `cli/_shared/` and the stack, placing `.github/actions/NAME/` at the root (a clash is an error); `check_generated.py` expects the shared files and the action; tests cover each stack. |
 | AC-09 | The templates' CI lints and pins the CLI scripts and workflows, and a `cli` job per stack generates the project and runs its `check.sh` and `release-check.sh` with the project's own setup action. |
-| AC-10 | Each check has a row in the generated `docs/testing/README.md`; the inventory's CLI rows are marked; D-008 records the choices. |
+| AC-10 | Each check has a row in the generated `docs/testing/README.md`; the inventory's CLI rows are marked; D-012 records the choices. |
 
 ## Out of scope
 

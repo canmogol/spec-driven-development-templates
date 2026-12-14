@@ -1,0 +1,13 @@
+# Merged into the project's .github/dependabot.yml by new-project.sh: the entries under updates: are appended.
+version: 2
+updates:
+  # The backend's crates: minor and patch together, majors alone. Cargo.toml pins exact versions (=x.y.z), so
+  # Dependabot moves Cargo.toml and Cargo.lock together.
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-cargo:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

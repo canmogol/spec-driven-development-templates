@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cli:
+  build:
     name: cli (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -43,6 +43,21 @@ jobs:
 
       - name: Release pieces
         run: cli/scripts/release-check.sh
+
+  # The one check branch protection requires (.github/required-checks): green only when every target passed.
+  cli:
+    name: cli
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every target passed
+        env:
+          RESULT: ${{ needs.build.result }}
+        run: |
+          echo "cli targets: $RESULT"
+          test "$RESULT" = success
 
   codeql:
     name: cli codeql

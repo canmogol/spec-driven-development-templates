@@ -3,14 +3,15 @@
 
 Usage:
   scripts/new-project.sh --name NAME [--slug SLUG] [--description TEXT] [--default-branch BRANCH]
-                         [--part TYPE/STACK]... [--git] TARGET
+                         [--merge agent|person] [--part TYPE/STACK]... [--git] TARGET
 
 | Option | Default | Fills |
 | --- | --- | --- |
 | --name | (required) | {{PROJECT_NAME}} |
 | --slug | the name in lower case, words joined by - | {{PROJECT_SLUG}} |
 | --description | "<One sentence: what it is and for whom.>" | {{PROJECT_DESCRIPTION}} |
-| --default-branch | main | {{DEFAULT_BRANCH}} |
+| --default-branch | master | {{DEFAULT_BRANCH}} |
+| --merge | agent | {{MERGE}}: who merges a green pull request, the agent that wrote the spec or a person |
 | --part | none | {{PARTS_TABLE}}, {{PARTS_LIST}}; copies TYPE/STACK/ to TARGET/TYPE/ (see "A stack's files") |
 | --git | off | runs git init on the default branch and sets core.hooksPath to .githooks (no commit) |
 
@@ -25,6 +26,7 @@ A stack's files:
 | .github/workflows/*.yml | TARGET/.github/workflows/ (a name the project already has is an error) |
 | .github/actions/NAME/ | TARGET/.github/actions/NAME/ (a name the project already has is an error) |
 | .github/dependabot.yml | Its `updates:` entries, appended to TARGET/.github/dependabot.yml |
+| .github/required-checks | Its names, appended to TARGET/.github/required-checks (scripts/protect_branch.py) |
 | testing.md | Its table rows, appended to the table under the same `## ` heading of TARGET/docs/testing/README.md |
 | Everything else | TARGET/TYPE/ |
 
@@ -169,6 +171,10 @@ def copy_part(kind, stack, target):
             copy_tree(os.path.join(actions, name), out)
     if os.path.isfile(os.path.join(src, ".github", "dependabot.yml")):
         append_dependabot(os.path.join(src, ".github", "dependabot.yml"), target)
+    checks = os.path.join(src, ".github", "required-checks")
+    if os.path.isfile(checks):
+        with open(os.path.join(target, ".github", "required-checks"), "a", encoding="utf-8") as f:
+            f.write(read(checks))
     if os.path.isfile(os.path.join(src, "testing.md")):
         merge_testing_rows(os.path.join(src, "testing.md"), target)
 
@@ -226,6 +232,7 @@ def make(args):
         "PROJECT_SLUG": slug,
         "PROJECT_DESCRIPTION": args.description.strip(),
         "DEFAULT_BRANCH": args.default_branch,
+        "MERGE": args.merge,
         "DATE": args.date or datetime.date.today().isoformat(),
         "PARTS_LIST": ", ".join(f"{k}/{s}" for k, s in parts.items()) or "no parts yet",
         "PARTS_TABLE": "\n".join(stack_rows) or "| — | — | — |",
@@ -250,7 +257,8 @@ def main(argv):
     p.add_argument("--name", required=True)
     p.add_argument("--slug")
     p.add_argument("--description", default="<One sentence: what it is and for whom.>")
-    p.add_argument("--default-branch", default="main")
+    p.add_argument("--default-branch", default="master")
+    p.add_argument("--merge", choices=("agent", "person"), default="agent")
     p.add_argument("--part", action="append", default=[], metavar="TYPE/STACK")
     p.add_argument("--git", action="store_true")
     p.add_argument("--date", help=argparse.SUPPRESS)
@@ -268,6 +276,8 @@ def main(argv):
     if not args.git:
         print(f"  git init -b {args.default_branch} && git config core.hooksPath .githooks")
     print("  merge scripts/agent-settings.json into your coding agent's project settings, if it runs pre-tool hooks")
+    print("  push to GitHub, then a developer (never an agent) runs scripts/protect_branch.py to protect"
+          f" {args.default_branch}")
     print("  fill in product/mission.md, product/user-stories.md and Phase 1 of product/roadmap.md")
     return 0
 

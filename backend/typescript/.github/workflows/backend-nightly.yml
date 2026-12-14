@@ -1,0 +1,65 @@
+# The backend's heavier checks: known vulnerabilities (npm audit, high and critical) nightly and when the lockfile
+# changes, and Stryker mutation testing nightly (fails below the "break" score in backend/stryker.config.json).
+# Neither blocks ordinary pull requests.
+name: backend nightly
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  pull_request:
+    paths:
+      - backend/package.json
+      - backend/package-lock.json
+      - .github/workflows/backend-nightly.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-nightly-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  vulnerabilities:
+    name: backend vulnerabilities
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: backend/.nvmrc
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
+  mutation:
+    name: backend mutation
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Stryker
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install stryker run

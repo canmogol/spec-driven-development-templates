@@ -18,3 +18,5 @@
 1. `git config core.hooksPath .githooks`
 2. Read `AGENTS.md` (the spec flow) and `CONTRIBUTING.md` (build and checks).
 3. Fill in `product/mission.md`, `product/user-stories.md` and Phase 1 of `product/roadmap.md`.
+4. After the first push to GitHub, a developer turns on branch protection: `python3 -I scripts/protect_branch.py`
+   (`AGENTS.md`, Branch protection).
