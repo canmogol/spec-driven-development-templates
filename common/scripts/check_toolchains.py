@@ -9,10 +9,12 @@ requests), is the signal that one is behind. It reads each toolchain's official 
 | rust-toolchain.toml | `channel = "X.Y.Z"` | The stable channel's Rust (static.rust-lang.org channel manifest) |
 | .nvmrc | `X.Y.Z` | The newest LTS release (nodejs.org/dist/index.json) |
 | go.mod | `go X.Y.Z` | The newest stable release (go.dev/dl/?mode=json) |
-| .mvn/wrapper/maven-wrapper.properties | `distributionUrl` | The newest unqualified release (Maven Central metadata) |
+| .mvn/wrapper/maven-wrapper.properties | `distributionUrl` | The newest X.Y.Z of the pin's major line (Maven Central) |
 
-Only files that exist are checked; a pin that isn't a version (`stable`, `lts/*`) is reported and skipped. A feed that
-can't be read or parsed makes that toolchain "unknown": reported, never a failure. Exit 1 only when a pin is behind.
+Maven is compared within its major line (3.x with the newest 3.x), so moving to a new major stays a deliberate
+choice; a newer major is mentioned, never a failure. Only files that exist are checked; a pin that isn't a version
+(`stable`, `lts/*`) is reported and skipped. A feed that can't be read or parsed makes that toolchain "unknown":
+reported, never a failure. Exit 1 only when a pin is behind.
 Folders that hold downloaded or built files are skipped, as in check_lockfiles.py.
 
 Usage: python3 -I scripts/check_toolchains.py [--feed NAME=URL]... [ROOT]
@@ -89,7 +91,8 @@ def newest_go(text):
     return max(versions)
 
 
-def newest_maven(text):
+def maven_releases(text):
+    """Every unqualified X.Y.Z release in the Maven metadata."""
     try:
         versions = [parse(v.text or "") for v in ET.fromstring(text).iter("version")]
     except ET.ParseError as e:
@@ -97,7 +100,11 @@ def newest_maven(text):
     versions = [v for v in versions if v and len(v) == 3]
     if not versions:
         raise Unknown("no release in the Maven metadata")
-    return max(versions)
+    return versions
+
+
+def newest_maven(text):
+    return max(maven_releases(text))
 
 
 def pin_rust(text):
@@ -160,17 +167,24 @@ def check(root, feeds):
             continue
         if name not in cache:
             try:
-                cache[name] = read_feed(fetch(feeds[name]))
+                text = fetch(feeds[name])
+                cache[name] = maven_releases(text) if name == "maven" else read_feed(text)
             except Unknown as e:
                 cache[name] = e
-        newest = cache[name]
+        newest, note = cache[name], ""
+        if name == "maven" and not isinstance(newest, Unknown):
+            line = [v for v in newest if v[0] == pin[0]]
+            later = [v for v in newest if v[0] > pin[0]]
+            if later:
+                note = f"; {show(max(later))} is a new major line, a deliberate upgrade"
+            newest = max(line) if line else Unknown(f"no {pin[0]}.x release in the Maven metadata")
         if isinstance(newest, Unknown):
             lines.append(f"{rel}: {name} {show(pin)}, newest unknown ({newest})")
         elif compare(pin, newest):
             behind = True
-            lines.append(f"{rel}: {name} {show(pin)} is behind {show(newest)}: {bump.format(new=show(newest))}")
+            lines.append(f"{rel}: {name} {show(pin)} is behind {show(newest)}: {bump.format(new=show(newest))}{note}")
         else:
-            lines.append(f"{rel}: {name} {show(pin)} is current (newest {show(newest)})")
+            lines.append(f"{rel}: {name} {show(pin)} is current (newest {show(newest)}{note})")
     return lines, behind
 
 

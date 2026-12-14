@@ -78,6 +78,22 @@ class CheckToolchainsTest(unittest.TestCase):
         self.assertIn("node 27.0.0 is current (newest 26.15.0)", out)
         self.assertIn("go 1.27 is current (newest 1.27.5)", out)
 
+    def test_maven_is_compared_within_its_major_line(self):
+        feed = ("<metadata><versioning><versions><version>3.9.11</version><version>3.10.3</version>"
+                "<version>4.0.0</version><version>4.1.0-rc-1</version></versions></versioning></metadata>")
+        write_tree(self.feeds, {"major.xml": feed})
+        url = pathlib.Path(self.feeds, "major.xml").as_uri()
+        props = ".mvn/wrapper/maven-wrapper.properties"
+        code, out = self.run_on({props: WRAPPER.format(v="3.10.3")}, maven=url)
+        self.assertEqual(0, code, out)
+        self.assertIn("maven 3.10.3 is current (newest 3.10.3; 4.0.0 is a new major line, a deliberate upgrade)", out)
+        code, out = self.run_on({props: WRAPPER.format(v="3.9.11")}, maven=url)
+        self.assertEqual(1, code, out)
+        self.assertIn("maven 3.9.11 is behind 3.10.3: set distributionUrl to apache-maven-3.10.3-bin.zip", out)
+        code, out = self.run_on({props: WRAPPER.format(v="4.0.0")}, maven=url)
+        self.assertEqual(0, code, out)
+        self.assertIn("maven 4.0.0 is current (newest 4.0.0)", out)
+
     def test_only_files_that_exist_are_checked(self):
         code, out = self.run_on({"README.md": "x\n"})
         self.assertEqual(0, code, out)
