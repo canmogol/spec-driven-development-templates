@@ -8,7 +8,7 @@ new-project.sh appends each table row below to the table under the same heading 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
 | Unit (frontend) | The page's states (result, HTTP error, unreachable API, hostile text shown as text), the response parser (with fast-check property cases), the API URL setting, the dist checks | `frontend/src/*.test.ts(x)`, `frontend/scripts/*.test.ts` (Vitest, Testing Library) | CI `frontend` job, every PR |
-| Browser (frontend) | Playwright on Chromium against `vite preview` of the production build: the result at 360, 768 and 1280 px, the error state, axe accessibility scan before and after a check, the security headers, CSP blocking an unlisted origin and inline script. The API is answered by `page.route`, so no backend or network. Screenshots and traces of failures are uploaded as the `playwright-report` artifact | `frontend/e2e/` | CI `frontend` job, every PR (unlike projects that keep browser checks manual, these run in CI) |
+| Browser (frontend) | Playwright on Chromium against `vite preview` of the production build: the result at 360, 768 and 1280 px, the error state, axe accessibility scan before and after a check, the security headers, CSP blocking an unlisted origin and inline script. The API is answered by `page.route`, and one check goes through the preview proxy to a stand-in backend (`e2e/stand-in-api.ts`), so no real backend or network. Screenshots and traces of failures are uploaded as the `playwright-report` artifact | `frontend/e2e/` | CI `frontend` job, every PR (unlike projects that keep browser checks manual, these run in CI) |
 
 ## Checks
 
@@ -18,9 +18,9 @@ new-project.sh appends each table row below to the table under the same heading 
 | ESLint, `--max-warnings=0` (typescript-eslint strict type-checked, react-hooks, jsx-a11y strict, no `dangerouslySetInnerHTML`) | CI `frontend` | Any finding |
 | `tsc -b` (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) | CI `frontend` | A type error |
 | `npm ci` with `ignore-scripts` (`frontend/.npmrc`) | CI `frontend` | A lockfile out of step with `package.json`; no dependency install script runs |
-| `npm run check:dist` (`frontend/scripts/check-dist.ts`) | CI `frontend` | An inline `<script>`, an `on…=` handler or `javascript:` URL in the build; a missing or unsafe CSP meta tag; JavaScript over 80 kB or CSS over 5 kB gzip. The sizes go to the job summary |
-| `npm audit --audit-level=high` | CI `frontend audit`, every PR and nightly | A high or critical advisory in any npm dependency |
-| CodeQL `javascript-typescript`, `security-extended` | CI `frontend codeql`, every PR and nightly | A code scanning alert (results in the Security tab) |
+| `npm run check:dist` (`frontend/scripts/check-dist.ts`) | CI `frontend` | An inline `<script>`, an `on…=` handler or `javascript:` URL in the build; a missing or unsafe CSP meta tag; JavaScript over 100 kB or CSS over 5 kB gzip. The sizes go to the job summary |
+| `npm audit --audit-level=high` | CI `frontend` (`frontend/check.sh`), every PR; `frontend audit` (`frontend-nightly.yml`), nightly | A high or critical advisory in any npm dependency |
+| CodeQL `javascript-typescript`, `security-extended` | CI `frontend codeql` (`frontend-codeql.yml`), every PR and nightly | A code scanning alert (results in the Security tab) |
 | Dependabot `npm` (`/frontend`), weekly | GitHub | — (opens PRs: minor and patch grouped, React and Vite each grouped, majors alone) |
 
 ## Manual checks
@@ -35,4 +35,3 @@ new-project.sh appends each table row below to the table under the same heading 
 | --- | --- | --- |
 | WebKit and Firefox in the CI browser checks | Each adds a browser download and about a minute per run, for one page with no engine-specific code | Chromium in CI; the manual check above. Add a project in `frontend/playwright.config.ts` when the UI grows |
 | Mutation testing (Stryker) | Cheap to add, little to mutate in a one-page template | Add it nightly when the frontend has logic worth it |
-| A typed client checked against the backend's API contract | The backend templates have no API contract file yet | `parseHealth` checks the shape at runtime |

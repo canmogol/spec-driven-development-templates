@@ -1,6 +1,6 @@
 Print a greeting
 
-Usage: {{PROJECT_SLUG}} hello [OPTIONS] --name <NAME>
+Usage: {{CLI_NAME}} hello [OPTIONS] --name <NAME>
 
 Options:
       --name <NAME>  Who to greet

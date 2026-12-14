@@ -9,7 +9,7 @@
 # Usage: scripts/release-check.sh [BIN]   (without BIN, scripts/build.sh builds one)
 set -eu
 cli=$(cd "$(dirname "$0")/.." && pwd)
-name="{{PROJECT_SLUG}}"
+name="{{CLI_NAME}}"
 repo=test-owner/test-repo
 bin=${1:-}
 [ -n "$bin" ] || bin=$("$cli/scripts/build.sh")

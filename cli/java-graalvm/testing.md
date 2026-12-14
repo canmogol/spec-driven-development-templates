@@ -4,10 +4,10 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (Java CLI) | The command line in-process on the JVM: help against the golden files, version, text and JSON, every usage error, a failed write, JSON escaping (`MainTest`) | `cli/src/test/java/` | CI `cli` jobs, every PR |
-| Architecture (Java CLI) | ArchUnit: only `Main.main` calls `System.exit`; no `ProcessBuilder`, `Runtime` or `java.net` | `cli/src/test/java/cli/ArchitectureTest.java` | Every PR |
-| Native binary (Java CLI) | The native image runs `cli/scripts/smoke.sh`, the same cases as `MainTest`; the reachability metadata is in `src/main/resources/META-INF/native-image/` | `cli/scripts/` | Every PR (`-Ob`), each release target (`-O2`) |
-| Mutation (Java CLI) | PIT; fails under 80% killed | `cli/pom.xml` profile `mutation` | Nightly (`cli-nightly`) |
+| Unit (CLI) | The command line in-process on the JVM: help against the golden files, version, text and JSON, every usage error, a failed write, JSON escaping (`MainTest`) | `cli/src/test/java/` | CI `cli` jobs, every PR |
+| Architecture (CLI) | ArchUnit: only `Main.main` calls `System.exit`; no `ProcessBuilder` or `Runtime`; `java.net` only in `cli.apiclient` | `cli/src/test/java/cli/ArchitectureTest.java` | Every PR |
+| Native binary (CLI) | The native image runs `cli/scripts/smoke.sh`, the same cases as `MainTest`; the reachability metadata is in `src/main/resources/META-INF/native-image/` | `cli/scripts/` | Every PR (`-Ob`), each release target (`-O2`) |
+| Mutation (CLI) | PIT; fails under 80% killed | `cli/pom.xml` profile `mutation` | Nightly (`cli-nightly`) |
 
 ## Checks
 
@@ -25,7 +25,7 @@
 
 | Not done | Why | Instead |
 | --- | --- | --- |
-| Fuzzing (Java CLI) | Jazzer adds a native agent and a JUnit engine for one escaper | JSON escaping unit tests; add Jazzer with the first parser |
+| Fuzzing (CLI) | Jazzer adds a native agent and a JUnit engine for one escaper | JSON escaping unit tests; add Jazzer with the first parser |
 | A lockfile of Maven checksums (trusted checksums) | Maven 3's resolver keeps them under the local repository, not the project | Fixed versions, the enforcer and `--strict-checksums` |
-| OWASP dependency-check (Java CLI) | Needs an `NVD_API_KEY` secret and a long first download | osv-scanner nightly |
+| OWASP dependency-check (CLI) | Needs an `NVD_API_KEY` secret and a long first download | osv-scanner nightly |
 | Native-image tests of the JUnit suite (`nativeTest`) | The smoke run covers the sample's paths | Add `-Pnative test` when code needs reflection or resources |

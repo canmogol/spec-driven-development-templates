@@ -1,4 +1,4 @@
-module {{PROJECT_SLUG}}/cli
+module github.com/{{REPO}}/cli
 
 go 1.27.5
 

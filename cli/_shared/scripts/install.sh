@@ -1,8 +1,8 @@
 #!/bin/sh
-# Installs {{PROJECT_SLUG}} from a GitHub release: it checks the archive's SHA-256 against SHA256SUMS, then the build
+# Installs {{CLI_NAME}} from a GitHub release: it checks the archive's SHA-256 against SHA256SUMS, then the build
 # provenance attestation with `gh attestation verify` when gh is there and logged in, and only then installs.
 #
-#   curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh && sh install.sh
+#   curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh && sh install.sh
 #
 # Options:
 #   --version X.Y.Z         a release (default: the latest)
@@ -14,7 +14,7 @@
 # Exit codes: 0 installed, 1 refused or failed (nothing was installed), 2 bad options.
 set -eu
 
-name="{{PROJECT_SLUG}}"
+name="{{CLI_NAME}}"
 # The release workflow writes the repository here in the copy it publishes.
 default_repo=""
 

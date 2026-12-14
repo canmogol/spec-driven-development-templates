@@ -4,10 +4,10 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Backend unit | Settings and their limits, the greeting rule | `backend/test/` | CI `backend`, every PR |
-| Backend HTTP | `GET /health` and `GET /api/hello` through the Hono app (`app.request`) | `backend/test/app.test.ts` | CI `backend`, every PR |
-| Backend property | The greeting rule on generated strings (fast-check; the seed is printed on failure) | `backend/test/app.test.ts` | CI `backend`, every PR |
-| Backend mutation | Stryker on `src/` (but the Node entry); fails below the `break` score | `backend/stryker.config.json` | Nightly |
+| Unit (backend) | Settings and their limits, the greeting rule | `backend/test/` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through the Hono app (`app.request`) | `backend/test/app.test.ts` | CI `backend`, every PR |
+| Property (backend) | The greeting rule on generated strings (fast-check; the seed is printed on failure) | `backend/test/app.test.ts` | CI `backend`, every PR |
+| Mutation (backend) | Stryker on `src/` (but the Node entry); fails below the `break` score | `backend/stryker.config.json` | Nightly |
 
 ## Checks
 
@@ -25,6 +25,6 @@
 
 | Not done | Why | Instead |
 | --- | --- | --- |
-| Backend coverage report | Needs another package; mutation testing measures the tests better | Stryker nightly |
-| Backend OpenAPI contract test | The sample has two endpoints; add the contract with the first real one | HTTP tests on the responses |
-| Backend Workers and Lambda@Edge entry files | Only Node is deployed for now | The lint rules keep `src/app.ts` portable |
+| Coverage report (backend) | Needs another package; mutation testing measures the tests better | Stryker nightly |
+| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |
+| Workers and Lambda@Edge entry files (backend) | Only Node is deployed for now | The lint rules keep `src/app.ts` portable |

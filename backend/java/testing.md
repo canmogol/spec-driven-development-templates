@@ -4,11 +4,11 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Backend unit | The greeting rule, the settings and their limits (JUnit 5, AssertJ) | `backend/src/test/java/` | CI `backend`, every PR |
-| Backend property | The greeting rule on 2,000 seeded random strings; the seed is in the failure message (`-Dproperty.seed=N` replays it) | `backend/src/test/java/app/backend/api/GreetingTest.java` | CI `backend`, every PR |
-| Backend HTTP | `GET /health` and `GET /api/hello` through the real server on a random port | `backend/src/test/java/app/backend/api/HelloControllerTest.java` | CI `backend`, every PR |
-| Backend architecture | ArchUnit: `System.getenv`, `ProcessBuilder` and outbound clients only in their own packages | `backend/src/test/java/app/backend/ArchitectureTest.java` | CI `backend`, every PR |
-| Backend mutation | PIT on `app.backend.api` and `app.backend.config`; fails below `mutationThreshold` (70) | `backend/pom.xml`, profile `mutation` | Nightly |
+| Unit (backend) | The greeting rule, the settings and their limits (JUnit 5, AssertJ) | `backend/src/test/java/` | CI `backend`, every PR |
+| Property (backend) | The greeting rule on 2,000 seeded random strings; the seed is in the failure message (`-Dproperty.seed=N` replays it) | `backend/src/test/java/app/backend/api/GreetingTest.java` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through the real server on a random port | `backend/src/test/java/app/backend/api/HelloControllerTest.java` | CI `backend`, every PR |
+| Architecture (backend) | ArchUnit: `System.getenv`, `ProcessBuilder` and outbound clients only in their own packages | `backend/src/test/java/app/backend/ArchitectureTest.java` | CI `backend`, every PR |
+| Mutation (backend) | PIT on `app.backend.api` and `app.backend.config`; fails below `mutationThreshold` (70) | `backend/pom.xml`, profile `mutation` | Nightly |
 
 ## Checks
 
@@ -27,7 +27,7 @@
 
 | Not done | Why | Instead |
 | --- | --- | --- |
-| Backend fuzzing (Jazzer) | Another agent and plugin for a two-endpoint sample | The seeded property test |
-| Backend coverage report (JaCoCo) | Kept the build small; add it with the first real module | PIT nightly |
+| Fuzzing with Jazzer (backend) | Another agent and plugin for a two-endpoint sample | The seeded property test |
+| Coverage report with JaCoCo (backend) | Kept the build small; add it with the first real module | PIT nightly |
 | OWASP dependency-check | Needs an NVD API key and a long first download | osv-scanner nightly |
-| Backend OpenAPI contract test | The sample has two endpoints; add the contract with the first real one | HTTP tests on the responses |
+| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |

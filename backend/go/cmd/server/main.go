@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"backend/internal/api"
-	"backend/internal/config"
+	"github.com/{{REPO}}/backend/internal/api"
+	"github.com/{{REPO}}/backend/internal/config"
 )
 
 func main() {

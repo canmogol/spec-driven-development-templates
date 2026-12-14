@@ -4,7 +4,7 @@
   without one, and Maven checks every download against the repository's checksums (.mvn/maven.config).
 
   ./mvnw verify                      format check, compile with -Xlint:all -Werror and Error Prone, tests
-  ./mvnw -Pnative -DskipTests package  the native binary target/{{PROJECT_SLUG}} (-Ob; -Dnative.optimize=-O2 for releases)
+  ./mvnw -Pnative -DskipTests package  the native binary target/{{CLI_NAME}} (-Ob; -Dnative.optimize=-O2 for releases)
   ./mvnw -Pmutation verify           PIT mutation testing (nightly)
   ./mvnw cyclonedx:makeBom           the dependency list target/bom.json, which osv-scanner reads (nightly)
 -->
@@ -242,7 +242,7 @@
               </execution>
             </executions>
             <configuration>
-              <imageName>{{PROJECT_SLUG}}</imageName>
+              <imageName>{{CLI_NAME}}</imageName>
               <mainClass>cli.Main</mainClass>
               <buildArgs>
                 <buildArg>${native.optimize}</buildArg>

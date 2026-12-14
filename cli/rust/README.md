@@ -1,15 +1,15 @@
-# {{PROJECT_NAME}} — CLI
+# {{PROJECT_NAME}} — CLI (Rust, clap)
 
-`{{PROJECT_SLUG}}`, the command-line program: Rust with [clap](https://docs.rs/clap) (derive), built as one static
+`{{CLI_NAME}}`, the command-line program: Rust with [clap](https://docs.rs/clap) (derive), built as one static
 (musl) binary for linux-amd64 and linux-arm64.
 
 ## Use
 
 ```sh
-{{PROJECT_SLUG}} hello --name Ada          # Hello, Ada!
-{{PROJECT_SLUG}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
-{{PROJECT_SLUG}} --version                 # {{PROJECT_SLUG}} 0.1.0
-{{PROJECT_SLUG}} --help
+{{CLI_NAME}} hello --name Ada          # Hello, Ada!
+{{CLI_NAME}} hello --name Ada --json   # {"greeting":"Hello, Ada!"}
+{{CLI_NAME}} --version                 # {{CLI_NAME}} 0.1.0
+{{CLI_NAME}} --help
 ```
 
 ### Exit codes
@@ -41,8 +41,9 @@ rustup installs the release `rust-toolchain.toml` names. `scripts/tools.sh` puts
 after checking its SHA-256.
 
 ```sh
+./check.sh                 # everything the CI job runs: scripts/check.sh, then scripts/release-check.sh
 scripts/check.sh           # fmt, clippy -D warnings, cargo-deny, tests, static build, smoke run
-scripts/build.sh           # target/<arch>-unknown-linux-musl/release/{{PROJECT_SLUG}}
+scripts/build.sh           # target/<arch>-unknown-linux-musl/release/{{CLI_NAME}}
 scripts/release-check.sh   # the archive, SHA256SUMS and install.sh against the local build
 scripts/nightly.sh         # cargo-mutants, as the nightly job runs it
 UPDATE_GOLDEN=1 cargo test --test cli   # rewrite the golden help texts
@@ -51,7 +52,7 @@ UPDATE_GOLDEN=1 cargo test --test cli   # rewrite the golden help texts
 ## Install a release
 
 ```sh
-curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh
+curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh
 sh install.sh --require-attestation
 ```
 

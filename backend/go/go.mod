@@ -1,4 +1,4 @@
-module backend
+module github.com/{{REPO}}/backend
 
 go 1.27.5
 

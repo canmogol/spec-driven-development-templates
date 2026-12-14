@@ -1,4 +1,4 @@
-// Command {{PROJECT_SLUG}} is the project's command-line program. The commands live in internal/cli; this file only
+// Command {{CLI_NAME}} is the project's command-line program. The commands live in internal/cli; this file only
 // connects them to the process: arguments, standard streams and the exit code.
 package main
 
@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"{{PROJECT_SLUG}}/cli/internal/cli"
+	"github.com/{{REPO}}/cli/internal/cli"
 )
 
 // version is the one place the version lives (VERSION); a release tag must match it.
@@ -16,7 +16,7 @@ import (
 var version string
 
 // name is the program's name, as the help and --version print it.
-const name = "{{PROJECT_SLUG}}"
+const name = "{{CLI_NAME}}"
 
 func main() {
 	os.Exit(cli.Run(name, strings.TrimSpace(version), os.Args[1:], os.Stdout, os.Stderr))

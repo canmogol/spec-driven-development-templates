@@ -2,7 +2,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { pagePolicy, securityHeaders } from "./scripts/csp.ts";
-import { apiBaseUrl } from "./src/config.ts";
+import { apiBaseUrl, apiProxyTarget, PROXIED_PATHS } from "./src/config.ts";
 
 /** Adds the Content-Security-Policy meta tag to the built page (not in dev, where Vite injects inline scripts). */
 function cspMeta(apiUrl: string): Plugin {
@@ -20,11 +20,17 @@ function cspMeta(apiUrl: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const apiUrl = apiBaseUrl(loadEnv(mode, process.cwd(), "VITE_")["VITE_API_URL"]);
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const apiUrl = apiBaseUrl(env["VITE_API_URL"]);
+  // The page calls its own origin by default; the dev server and `vite preview` forward the API's paths to the
+  // backend, so the two parts work together with no CORS setting. VITE_API_PROXY is read here only, never built in.
+  const target = apiProxyTarget(env["VITE_API_PROXY"]);
+  const proxy = Object.fromEntries(PROXIED_PATHS.map((path) => [path, { target, changeOrigin: false }]));
   return {
     plugins: [react(), cspMeta(apiUrl)],
     build: { sourcemap: false, assetsInlineLimit: 0 },
-    preview: { port: 4173, headers: securityHeaders(apiUrl) },
+    server: { proxy },
+    preview: { port: 4173, headers: securityHeaders(apiUrl), proxy },
     test: {
       environment: "jsdom",
       include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],

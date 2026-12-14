@@ -8,12 +8,12 @@ updates:
     open-pull-requests-limit: 10
     groups:
       # Minor and patch updates in one PR; majors each in their own.
-      npm-minor-patch:
+      frontend-npm:
         update-types: ["minor", "patch"]
         patterns: ["*"]
         exclude-patterns: ["react", "react-dom", "@types/react", "@types/react-dom", "vite", "@vitejs/*"]
       # React and its types move together; Vite and its plugin too.
-      react:
+      frontend-react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
-      vite:
+      frontend-vite:
         patterns: ["vite", "@vitejs/*"]

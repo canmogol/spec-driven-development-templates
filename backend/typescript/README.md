@@ -20,8 +20,8 @@ Needs the Node version in `.nvmrc`.
 
 ```sh
 backend/check.sh                        # npm ci, Prettier, ESLint, tsc, Vitest, build
-npm --prefix backend run build && node backend/dist/node.js   # serves on :8080
-curl -s 'localhost:8080/api/hello?name=Ada'
+npm --prefix backend run build && node backend/dist/node.js   # serves on 127.0.0.1:8080
+curl -s '127.0.0.1:8080/api/hello?name=Ada'
 npm --prefix backend audit --audit-level=high
 npm --prefix backend run mutation       # Stryker, as the nightly job runs it
 ```
@@ -30,6 +30,7 @@ npm --prefix backend run mutation       # Stryker, as the nightly job runs it
 
 | Variable | Default | Range |
 | --- | --- | --- |
+| `HOST` | 127.0.0.1 (this machine only) | An IP address; `0.0.0.0` or `::` in a container |
 | `PORT` | 8080 | 1–65535 |
 | `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
 

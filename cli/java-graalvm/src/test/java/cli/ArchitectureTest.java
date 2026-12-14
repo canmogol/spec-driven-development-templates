@@ -9,8 +9,8 @@ import com.tngtech.archunit.lang.ArchRule;
 
 /**
  * The commands get their effects only through what {@code Main.run} gives them: only {@code
- * Main.main} exits the process, and nothing starts processes or opens connections. Changing that is
- * a design change, and this test makes it a visible one.
+ * Main.main} exits the process, nothing starts processes, and only {@code cli.apiclient} opens
+ * connections. Changing that is a design change, and this test makes it a visible one.
  */
 @AnalyzeClasses(packages = "cli", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -35,10 +35,12 @@ class ArchitectureTest {
           .because("the CLI starts no processes");
 
   @ArchTest
-  static final ArchRule noNetwork =
+  static final ArchRule networkOnlyInTheApiClient =
       noClasses()
+          .that()
+          .resideOutsideOfPackage("cli.apiclient..")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("java.net..", "java.net.http..", "javax.net..")
-          .because("the CLI opens no connections");
+          .because("only cli.apiclient, the client for the project's API, opens connections");
 }

@@ -1,6 +1,6 @@
 The project's command-line program
 
-Usage: {{PROJECT_SLUG}} <COMMAND>
+Usage: {{CLI_NAME}} <COMMAND>
 
 Commands:
   hello  Print a greeting

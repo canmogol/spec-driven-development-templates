@@ -1,4 +1,4 @@
-# {{PROJECT_NAME}} — Backend (Go)
+# {{PROJECT_NAME}} — Backend (Go, net/http)
 
 An HTTP server on Go's standard library (`net/http`), no framework.
 
@@ -17,10 +17,10 @@ An HTTP server on Go's standard library (`net/http`), no framework.
 Needs the Go version named in `go.mod`.
 
 ```sh
-backend/check.sh                       # gofmt, go mod verify, go vet, staticcheck, build, go test -race
-go -C backend run ./cmd/server         # serves on :8080
-curl -s 'localhost:8080/api/hello?name=Ada'
-go -C backend tool govulncheck ./...   # known vulnerabilities, as the nightly job runs it
+backend/check.sh                       # gofmt, tidy, go mod verify, go vet, staticcheck, govulncheck, build, go test -race
+go -C backend run ./cmd/server         # serves on 127.0.0.1:8080
+curl -s '127.0.0.1:8080/api/hello?name=Ada'
+go -C backend tool govulncheck ./...   # known vulnerabilities, also in check.sh and nightly
 go -C backend test -run '^$' -fuzz '^FuzzGreeting$' -fuzztime 30s ./internal/api
 ```
 
@@ -28,6 +28,7 @@ go -C backend test -run '^$' -fuzz '^FuzzGreeting$' -fuzztime 30s ./internal/api
 
 | Variable | Default | Range |
 | --- | --- | --- |
+| `HOST` | 127.0.0.1 (this machine only) | An IP address; `0.0.0.0` or `::` in a container |
 | `PORT` | 8080 | 1–65535 |
 | `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
 | `READ_TIMEOUT_SECONDS` | 10 | 1–300 |

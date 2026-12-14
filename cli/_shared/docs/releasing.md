@@ -1,6 +1,6 @@
 # Releasing the CLI
 
-How a release of `{{PROJECT_SLUG}}` (`cli/`) is made. The version lives in one place, which `cli/scripts/version.sh`
+How a release of `{{CLI_NAME}}` (`cli/`) is made. The version lives in one place, which `cli/scripts/version.sh`
 reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); macOS comes later.
 
 ## Once
@@ -8,7 +8,7 @@ reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); 
 1. Push the repository to GitHub. Releases need nothing else: the release job gets `contents: write`, `id-token: write`
    and `attestations: write` for itself only.
 2. Build provenance attestations need a public repository, or a private one on a plan that has them.
-3. CodeQL (`cli codeql` in `cli.yml`) needs a public repository or code scanning on a private one; remove the job
+3. CodeQL (`cli codeql` in `cli-codeql.yml`) needs a public repository or code scanning on a private one; remove the job
    otherwise.
 4. The arm64 jobs run on `ubuntu-24.04-arm`; if the repository's plan has no arm64 runners, remove those matrix rows.
 
@@ -22,7 +22,7 @@ reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); 
 3. A person tags the merge commit and pushes the tag:
    ```sh
    git switch {{DEFAULT_BRANCH}} && git pull --ff-only
-   git tag -a vX.Y.Z -m "{{PROJECT_SLUG}} X.Y.Z"
+   git tag -a vX.Y.Z -m "{{CLI_NAME}} X.Y.Z"
    git push origin vX.Y.Z
    ```
 4. `.github/workflows/cli-release.yml` then:
@@ -37,7 +37,7 @@ reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); 
 
 | File | What |
 | --- | --- |
-| `{{PROJECT_SLUG}}-linux-amd64.tar.gz`, `{{PROJECT_SLUG}}-linux-arm64.tar.gz` | `{{PROJECT_SLUG}}-TARGET/` with the binary, `README.md` (from `cli/`) and `LICENSE` when the repository has one |
+| `{{CLI_NAME}}-linux-amd64.tar.gz`, `{{CLI_NAME}}-linux-arm64.tar.gz` | `{{CLI_NAME}}-TARGET/` with the binary, `README.md` (from `cli/`) and `LICENSE` when the repository has one |
 | `SHA256SUMS` | `sha256sum` lines for the archives |
 | `install.sh` | `cli/scripts/install.sh` at the tag, with the repository written in |
 
@@ -46,19 +46,19 @@ Names carry no version, so `releases/latest/download/NAME` always gives the newe
 ## Installing and checking a download
 
 ```sh
-curl -fsSLO https://github.com/OWNER/REPO/releases/latest/download/install.sh
+curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh
 sh install.sh --require-attestation          # or --version X.Y.Z, --dir DIR
 ```
 
 `install.sh` downloads over https only, checks the archive against `SHA256SUMS`, then, with `gh` installed and logged
-in, runs `gh attestation verify ARCHIVE --repo OWNER/REPO --signer-workflow OWNER/REPO/.github/workflows/cli-release.yml`.
+in, runs `gh attestation verify ARCHIVE --repo {{REPO}} --signer-workflow {{REPO}}/.github/workflows/cli-release.yml`.
 A failed check installs nothing. Without `gh` it warns and installs; `--require-attestation` refuses instead.
 
 By hand:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify {{PROJECT_SLUG}}-linux-amd64.tar.gz --repo OWNER/REPO
+gh attestation verify {{CLI_NAME}}-linux-amd64.tar.gz --repo {{REPO}}
 ```
 
 ## Trying the release pieces

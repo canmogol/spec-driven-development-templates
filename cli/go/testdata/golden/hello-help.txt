@@ -1,7 +1,7 @@
 Print a greeting
 
 Usage:
-  {{PROJECT_SLUG}} hello [flags]
+  {{CLI_NAME}} hello [flags]
 
 Flags:
   -h, --help          help for hello

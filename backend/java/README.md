@@ -22,8 +22,8 @@ Needs Java 25.
 ```sh
 backend/check.sh                         # ./mvnw verify: enforcer, Spotless, -Werror with Error Prone, tests
 (cd backend && ./mvnw spotless:apply)    # fix the formatting
-(cd backend && ./mvnw spring-boot:run)   # serves on :8080
-curl -s 'localhost:8080/api/hello?name=Ada'
+(cd backend && ./mvnw spring-boot:run)   # serves on 127.0.0.1:8080
+curl -s '127.0.0.1:8080/api/hello?name=Ada'
 (cd backend && ./mvnw -Pmutation verify) # PIT, as the nightly job runs it
 ```
 
@@ -31,6 +31,7 @@ curl -s 'localhost:8080/api/hello?name=Ada'
 
 | Property | Environment variable | Default | Range |
 | --- | --- | --- | --- |
+| `server.address` | `HOST` | 127.0.0.1 (this machine only) | An IP address; `0.0.0.0` in a container |
 | `server.port` | `PORT` | 8080 | — |
 | `backend.max-name-length` | `BACKEND_MAX_NAME_LENGTH` | 64 | 1–1024 characters |
 

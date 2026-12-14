@@ -21,7 +21,7 @@ import picocli.CommandLine.Spec;
     subcommands = {HelloCommand.class})
 public final class Main implements Callable<Integer> {
   /** The program's name, as the help and the version print it. */
-  static final String NAME = "{{PROJECT_SLUG}}";
+  static final String NAME = "{{CLI_NAME}}";
 
   @Spec CommandSpec spec;
 

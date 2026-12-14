@@ -8,7 +8,7 @@ use std::fs::{self, File};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-const BIN: &str = env!("CARGO_BIN_EXE_{{PROJECT_SLUG}}");
+const BIN: &str = env!("CARGO_BIN_EXE_{{CLI_NAME}}");
 
 fn run(args: &[&str]) -> Output {
     Command::new(BIN).args(args).stdin(Stdio::null()).output().expect("the binary runs")

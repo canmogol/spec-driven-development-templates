@@ -5,7 +5,7 @@
 set -eu
 [ $# -eq 1 ] || { echo "usage: scripts/smoke.sh BIN" >&2; exit 2; }
 bin=$1
-name="{{PROJECT_SLUG}}"
+name="{{CLI_NAME}}"
 cli=$(cd "$(dirname "$0")/.." && pwd)
 golden="$cli/testdata/golden"
 work=$(mktemp -d)

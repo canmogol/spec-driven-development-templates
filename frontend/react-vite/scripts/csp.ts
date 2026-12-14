@@ -1,9 +1,10 @@
 /**
  * The Content-Security-Policy of the built page. The build puts it in a <meta> tag (vite.config.ts); serve it as a
- * header as well, with the header-only directives added (`headerPolicy`), wherever the page is hosted.
+ * header as well, with the header-only directives added (`headerPolicy`), wherever the page is hosted. With the API
+ * on the page's own origin (apiUrl ""), connect-src is 'self'; with an API elsewhere, that API's origin only.
  */
 export function pagePolicy(apiUrl: string): string {
-  const api = new URL(apiUrl).origin;
+  const api = apiUrl === "" ? "'self'" : new URL(apiUrl).origin;
   return [
     "default-src 'none'",
     "script-src 'self'",

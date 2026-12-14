@@ -16,7 +16,7 @@ From the inventory's **type: backend** rows (`../docs/inventory.md`).
 | Limits (request size, timeouts, page size) read from configuration, never removed | Tests at each limit |
 | Structured JSON logs or audit events with a server-stamped envelope for every action | Tests on the events |
 | Property tests on parsers and validators; fuzzing nightly; mutation testing nightly on security code | CI build job; nightly workflow |
-| CodeQL for the stack's language; a known-vulnerability scan on manifest changes and nightly | `codeql.yml`; `dependencies.yml` |
+| CodeQL for the stack's language; a known-vulnerability scan on every PR where it is fast, and nightly | `backend-codeql.yml`; `check.sh`, `backend-nightly.yml` |
 | Coverage as a report in the job summary, not a gate | CI build job |
 | Threat model rows for the API: authentication, authorization, input validation | Security tests named in `docs/threat-model.md` |
 
@@ -28,6 +28,8 @@ From the inventory's **type: backend** rows (`../docs/inventory.md`).
 | Unit tests, HTTP tests against a real server or the router, a property or fuzz test | Each stack's tests |
 | An architecture rule: environment, processes and outbound network each in one module | ArchUnit, a Go AST test, ESLint, clippy |
 | `check.sh`: format, lint, types or `-Werror`, tests, build, as CI runs them | `backend/STACK/check.sh` |
+| Listens on `127.0.0.1:8080` unless `HOST` (an IP address, range-checked) and `PORT` say otherwise | Each stack's settings and their tests |
+| Threat model and tech stack rows (`threat-model.md`, `tech-stack.md`) | Merged into the project's docs |
 | `backend` CI job (a required check), `backend nightly` (vulnerabilities, fuzz or mutation), `backend codeql` | `backend/STACK/.github/workflows/` |
 | Dependabot entry, testing rows | `backend/STACK/.github/dependabot.yml`, `backend/STACK/testing.md` |
 

@@ -24,7 +24,7 @@ bin=$(scripts/build.sh)
 step "reproducible: a second build has the same SHA-256"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-again=$(scripts/build.sh "$tmp/{{PROJECT_SLUG}}")
+again=$(scripts/build.sh "$tmp/{{CLI_NAME}}")
 [ "$(sha256sum <"$bin")" = "$(sha256sum <"$again")" ] || { echo "two builds of one tree differ"; exit 1; }
 echo "same SHA-256: $(sha256sum <"$bin" | cut -c1-16)…"
 step "smoke run of the binary"

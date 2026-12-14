@@ -2,10 +2,14 @@
 //! can be changed, never turned off.
 
 use std::fmt;
+use std::net::{IpAddr, Ipv4Addr};
 
 /// The server's settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Config {
+    /// Address to listen on, from `HOST`: an IP address, default 127.0.0.1 so only this machine reaches the sample (it
+    /// has no authentication); a container sets 0.0.0.0.
+    pub host: IpAddr,
     /// Port to listen on, from `PORT` (default 8080).
     pub port: u16,
     /// Longest name `/api/hello` accepts, in characters, from `MAX_NAME_LENGTH` (default 64).
@@ -42,9 +46,19 @@ impl Config {
     pub fn load(get: impl Fn(&str) -> Option<String>) -> Result<Self, BadSetting> {
         let port = whole(&get, "PORT", 8080, 1, 65_535)?;
         Ok(Self {
+            host: address(&get, "HOST", IpAddr::V4(Ipv4Addr::LOCALHOST))?,
             port: u16::try_from(port).map_err(|_| BadSetting(format!("PORT={port}: out of range")))?,
             max_name_length: whole(&get, "MAX_NAME_LENGTH", 64, 1, 1024)?,
         })
+    }
+}
+
+fn address(get: &impl Fn(&str) -> Option<String>, key: &str, fallback: IpAddr) -> Result<IpAddr, BadSetting> {
+    match get(key).filter(|raw| !raw.is_empty()) {
+        None => Ok(fallback),
+        Some(raw) => raw
+            .parse::<IpAddr>()
+            .map_err(|_| BadSetting(format!("{key}={raw:?}: want an IP address (127.0.0.1, 0.0.0.0, ::)"))),
     }
 }
 
@@ -80,6 +94,7 @@ mod tests {
         assert_eq!(
             load(&[]),
             Ok(Config {
+                host: IpAddr::V4(Ipv4Addr::LOCALHOST),
                 port: 8080,
                 max_name_length: 64
             })
@@ -89,12 +104,34 @@ mod tests {
     #[test]
     fn values_from_the_environment() {
         assert_eq!(
-            load(&[("PORT", "9000"), ("MAX_NAME_LENGTH", "5")]),
+            load(&[("HOST", "0.0.0.0"), ("PORT", "9000"), ("MAX_NAME_LENGTH", "5")]),
             Ok(Config {
+                host: IpAddr::V4(Ipv4Addr::UNSPECIFIED),
                 port: 9000,
                 max_name_length: 5
             })
         );
+    }
+
+    #[test]
+    fn host_is_an_ip_address() {
+        for good in ["::", "::1", "10.0.0.5"] {
+            assert_eq!(
+                load(&[("HOST", good)]).map(|c| c.host.to_string()),
+                Ok(good.to_owned()),
+                "{good}"
+            );
+        }
+        for bad in [
+            "localhost",
+            "example.invalid",
+            "256.0.0.1",
+            "1.2.3",
+            " 127.0.0.1",
+            "fe80::1%eth0",
+        ] {
+            assert!(load(&[("HOST", bad)]).is_err(), "{bad:?} was accepted");
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// The built page calls the API at VITE_API_URL (http://localhost:8080 unless set). The tests answer for it with
+// The built page calls the API on its own origin (VITE_API_URL is empty unless set). The tests answer for it with
 // page.route, so they need no backend and no network.
 const health = "**/health";
 
@@ -24,6 +24,17 @@ for (const width of [360, 768, 1280]) {
     expect(violations).toEqual([]);
   });
 }
+
+test("reaches the backend through the preview proxy, on its own origin", async ({ page }) => {
+  // No page.route: the request goes to `vite preview`, which forwards it to the stand-in backend.
+  const violations = collectCspViolations(page);
+  const request = page.waitForRequest(health);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Check the API" }).click();
+  expect(new URL((await request).url()).origin).toBe(new URL(page.url()).origin);
+  await expect(page.getByTestId("health-status")).toHaveText("proxied");
+  expect(violations).toEqual([]);
+});
 
 test("shows an error when the API fails", async ({ page }) => {
   await page.route(health, (route) => route.fulfill({ status: 503, json: { error: "down" } }));

@@ -17,7 +17,9 @@ From the inventory's **type: cli** rows (`../docs/inventory.md`).
 | One place for the version; a tag must match it | `scripts/version.sh` (stack), `_shared/scripts/release-version.sh` | `cli-release` check job |
 | `package.sh` (archive with README and LICENSE, reproducible), `SHA256SUMS`, `install.sh` | `_shared/scripts/` | `release-check.sh` on every PR |
 | `install.sh`: https only, SHA-256 first, `gh attestation verify` when `gh` is logged in, `--require-attestation` | `_shared/scripts/install.sh` | `release-check.sh` with a stand-in `gh`, a tampered archive and a missing checksum line |
-| CI on both Linux targets, a `cli` summary job (the required check), CodeQL, weekly | `_shared/.github/workflows/cli.yml`, `_shared/.github/required-checks` | `check_required_checks.py` |
+| CI on both Linux targets through `cli/check.sh`, a `cli` summary job (the required check); CodeQL on PRs and weekly | `_shared/check.sh`, `_shared/.github/workflows/cli.yml`, `cli-codeql.yml`, `_shared/.github/required-checks` | `check_required_checks.py` |
+| An `apiclient` package or module, the one place the architecture rule lets open connections (a client for the project's API) | The stack's code | The stack's architecture test or lints |
+| The command name from `--cli-name` (default: the slug without dashes); install URLs from `--repo` | `{{CLI_NAME}}`, `{{REPO}}` | `scripts/tests/test_new_project.py` |
 | A tag-triggered release: build per target, smoke run, `SHA256SUMS`, build provenance attestation, `gh release create --verify-tag` | `_shared/.github/workflows/cli-release.yml` | — |
 | Nightly heavier checks | `_shared/.github/workflows/cli-nightly.yml`, the stack's `scripts/nightly.sh` | — |
 | `cli/docs/releasing.md`, `cli/docs/releases/` | `_shared/docs/` | `release-version.sh` refuses a tag without notes |

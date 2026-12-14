@@ -4,11 +4,11 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (Go CLI) | Greeting, JSON output, version, every usage error, a failed write (`internal/cli/cli_test.go`) | `cli/internal/cli/` | CI `cli` jobs, every PR (`go test -race`) |
-| Architecture (Go CLI) | `internal/cli` imports no `os/exec`, `net`, `syscall`, `unsafe` or `log` and never calls `os.Exit` | `cli/internal/cli/architecture_test.go` | Every PR |
-| Binary (Go CLI) | `go test` builds the binary and checks help against the golden files, `--version` against `VERSION`, exit codes | `cli/main_test.go` | Every PR |
-| Fuzz seeds (Go CLI) | `FuzzHelloJSON` seeds and saved findings replayed | `cli/internal/cli/` | Every PR |
-| Fuzzing (Go CLI) | `FuzzHelloJSON`: any accepted name gives one line of valid JSON with the greeting | `cli/scripts/nightly.sh` | Nightly (`cli-nightly`) |
+| Unit (CLI) | Greeting, JSON output, version, every usage error, a failed write (`internal/cli/cli_test.go`) | `cli/internal/cli/` | CI `cli` jobs, every PR (`go test -race`) |
+| Architecture (CLI) | No package under `internal/` imports `os/exec`, `syscall`, `unsafe` or `log` or calls `os.Exit`; only `internal/apiclient` imports `net` or `net/http` | `cli/internal/cli/architecture_test.go` | Every PR |
+| Binary (CLI) | `go test` builds the binary and checks help against the golden files, `--version` against `VERSION`, exit codes | `cli/main_test.go` | Every PR |
+| Fuzz seeds (CLI) | `FuzzHelloJSON` seeds and saved findings replayed | `cli/internal/cli/` | Every PR |
+| Fuzzing (CLI) | `FuzzHelloJSON`: any accepted name gives one line of valid JSON with the greeting | `cli/scripts/nightly.sh` | Nightly (`cli-nightly`) |
 
 ## Checks
 
@@ -25,4 +25,4 @@
 
 | Not done | Why | Instead |
 | --- | --- | --- |
-| Mutation testing (Go CLI) | No maintained Go mutation tool fits a nightly job yet | Fuzzing nightly; unit tests on every exit path |
+| Mutation testing (CLI) | No maintained Go mutation tool fits a nightly job yet | Fuzzing nightly; unit tests on every exit path |

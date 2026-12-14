@@ -9,8 +9,12 @@ import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
-/** Gzip bytes allowed per asset kind. Raise one only in the spec that needs it, with the reason in its plan. */
-export const BUDGET: Readonly<Record<"js" | "css", number>> = { js: 80_000, css: 5_000 };
+/**
+ * Gzip bytes allowed per asset kind. The template's page is about 69 kB of JavaScript (React and ReactDOM are about
+ * 60 kB), so 100 kB leaves about 30 kB for the app's own code. Raise one only in the spec that needs it, with the
+ * reason in its plan.
+ */
+export const BUDGET: Readonly<Record<"js" | "css", number>> = { js: 100_000, css: 5_000 };
 
 // The end tag allows anything up to ">", as browsers do ("</script\t\n bar>" still ends the script).
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
