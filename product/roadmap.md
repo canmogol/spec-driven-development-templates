@@ -8,11 +8,11 @@ Last updated: 2026-12-14
 
 ## Phase 1 — Process core
 
-- [ ] Inventory of a real project's rules, files, jobs and checks, sorted into common, type, stack and project-only (`docs/inventory.md`)
-- [ ] This repository's own process: `AGENTS.md`, constitution, CONTRIBUTING, README
-- [ ] `common/`: the spec flow, `product/` skeletons, spec template, testing index, threat model, PR template, Dependabot, CI, checks and guards, each script tested
-- [ ] Layout for `backend/`, `frontend/` and `cli/` stacks, and `scripts/new-project.sh`
-- [ ] CI that lints, tests and generates a project and checks it
+- [x] Inventory of a real project's rules, files, jobs and checks, sorted into common, type, stack and project-only (`docs/inventory.md`)
+- [x] This repository's own process: `AGENTS.md`, constitution, CONTRIBUTING, README
+- [x] `common/`: the spec flow, `product/` skeletons, spec template, testing index, threat model, PR template, Dependabot, CI, checks and guards, each script tested
+- [x] Layout for `backend/`, `frontend/` and `cli/` stacks, and `scripts/new-project.sh`
+- [x] CI that lints, tests and generates a project and checks it
 
 Spec: `../specs/001-process-core/`
 
