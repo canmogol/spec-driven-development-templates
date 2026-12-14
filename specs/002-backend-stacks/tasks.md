@@ -19,7 +19,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 ## Group 3 — Docs and template CI
 - [x] T009 Template CI lint, pins and `generate (backend-STACK)` entries; Dependabot for the templates (AC-09)
 - [x] T010 Decisions D-008 to D-011, inventory, READMEs, roadmap (AC-09)
-- [ ] T011 CI green (AC-01 to AC-09)
+- [x] T011 CI green (AC-01 to AC-09)
 
 ## Traceability
 
