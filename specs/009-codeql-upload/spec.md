@@ -1,6 +1,6 @@
 # Spec 009 — CodeQL database upload
 
-Status: In progress · Phase: P1 · Created: 2026-12-14
+Status: Done · Phase: P1 · Created: 2026-12-14
 
 ## Summary
 

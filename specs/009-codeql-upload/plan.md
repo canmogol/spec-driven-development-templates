@@ -1,6 +1,6 @@
 # Plan 009 — CodeQL database upload
 
-Spec: `spec.md` · Status: In progress · Created: 2026-12-14
+Spec: `spec.md` · Status: Done · Created: 2026-12-14
 
 ## Approach
 
@@ -38,8 +38,8 @@ Spec: `spec.md` · Status: In progress · Created: 2026-12-14
 ## Checks
 
 - [x] Both script test suites, shellcheck, actionlint, action pins, specs, inventory totals
-- [ ] A `workflow_dispatch` run of `ci` on the branch, every `codeql` job green
-- [ ] CI green on the pull request
+- [x] A `workflow_dispatch` run of `ci` on the branch, every `codeql` job green
+- [x] CI green on the pull request
 
 ## Risks
 

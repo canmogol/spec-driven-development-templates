@@ -15,8 +15,8 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T004 D-033, Q33, inventory section 15, roadmap item (AC-05)
 
 ## Group 4 — Finish
-- [ ] T005 A `workflow_dispatch` run of `ci` on the branch, green (AC-01, AC-02, AC-03)
-- [ ] T006 CI green (AC-01 to AC-05)
+- [x] T005 A `workflow_dispatch` run of `ci` on the branch, green (AC-01, AC-02, AC-03)
+- [x] T006 CI green (AC-01 to AC-05)
 
 ## Traceability
 
