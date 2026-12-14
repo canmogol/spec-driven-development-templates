@@ -44,7 +44,7 @@ Spec: `spec.md` · Status: In progress · Created: 2026-12-14
 - [x] Both script test suites, ruff, shellcheck, actionlint, action pins, inventory totals, specs
 - [x] `check_toolchains.py` against the live feeds: every stack current on 2026-12-14
 - [x] The generated Java CLI's `nightly.sh` run locally: PIT, osv-scanner (15 packages, no issues), native report
-- [ ] CI green
+- [x] CI green
 
 ## CodeQL times
 

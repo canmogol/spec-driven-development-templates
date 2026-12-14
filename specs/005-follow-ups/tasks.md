@@ -22,7 +22,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T010 `check_required_checks.py` reads only `on.pull_request` filters, with a test (AC-02)
 
 ## Group 5 — Finish
-- [ ] T008 CI green, CodeQL times recorded (AC-01 to AC-08)
+- [x] T008 CI green, CodeQL times recorded (AC-01 to AC-08)
 
 ## Traceability
 
