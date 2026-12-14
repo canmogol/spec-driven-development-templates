@@ -165,6 +165,14 @@ class StackFilesTest(unittest.TestCase):
         self.assertIn("<title>Web</title>", read(os.path.join(self.target, "frontend/index.html")))
         self.assertIn('branches: ["master"]', read(os.path.join(self.target, ".github/workflows/frontend.yml")))
 
+    def test_the_frontend_job_is_a_required_check(self):
+        names = [n for n in read(os.path.join(self.target, ".github/required-checks")).splitlines()
+                 if n and not n.startswith("#")]
+        self.assertEqual(["common", "frontend"], names)
+        p = subprocess.run([sys.executable, "-I", "scripts/check_required_checks.py", "."], cwd=self.target,
+                           text=True, capture_output=True, check=False)
+        self.assertEqual(0, p.returncode, p.stdout)
+
     def test_dependabot_gets_the_npm_entry_after_the_common_ones(self):
         text = read(os.path.join(self.target, ".github/dependabot.yml"))
         self.assertEqual(1, text.count("updates:"))
