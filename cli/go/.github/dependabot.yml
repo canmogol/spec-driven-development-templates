@@ -1,0 +1,12 @@
+# Appended to the project's .github/dependabot.yml by new-project.sh.
+version: 2
+updates:
+  # The CLI's Go modules, staticcheck and govulncheck included (they are tools of the module).
+  - package-ecosystem: gomod
+    directory: /cli
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

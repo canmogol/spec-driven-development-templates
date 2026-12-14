@@ -1,0 +1,22 @@
+# The CLI's toolchain for its workflows (cli.yml, cli-nightly.yml, cli-release.yml): Oracle GraalVM for JDK 25, the
+# long-term line, with native-image, and the Maven repository cached on cli/pom.xml. ./mvnw brings its own Maven,
+# checked against the SHA-256 in .mvn/wrapper/maven-wrapper.properties.
+name: cli-setup
+description: GraalVM for the CLI, and the CodeQL settings for its language
+outputs:
+  codeql-language:
+    description: CodeQL's name for the CLI's language
+    value: java-kotlin
+  codeql-build-mode:
+    description: How CodeQL reads the code; none needs no build
+    value: none
+runs:
+  using: composite
+  steps:
+    - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+      with:
+        java-version: "25"
+        distribution: graalvm
+        github-token: ${{ github.token }}
+        cache: maven
+        cache-dependency-path: cli/pom.xml

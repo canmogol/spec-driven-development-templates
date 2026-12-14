@@ -43,6 +43,7 @@ ruff check scripts common/scripts
 | `lint` | shellcheck, actionlint and ruff findings; an unpinned action here or in `common/` |
 | `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs |
 | `generate` | A generated project with a missing file, an unfilled placeholder, or a failing check or test of its own |
+| `cli` | A generated CLI (per stack) whose `cli/scripts/check.sh` or `release-check.sh` fails |
 | `attribution` | An attribution line in the PR's commits, title or body |
 
 Pinned actions: see `common/CONTRIBUTING.md` (Pinned actions) for how to find a release's commit SHA.

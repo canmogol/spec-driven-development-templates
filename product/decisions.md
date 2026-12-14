@@ -18,6 +18,7 @@ Last updated: 2026-12-14
 | D-005 | CI is GitHub Actions only, Linux only for now | Accepted |
 | D-006 | This repository works through branches and pull requests; the lead merges them | Accepted |
 | D-007 | The frontend template's Playwright browser checks run in CI on every PR, on Chromium | Accepted |
+| D-008 | CLI templates: picocli, cobra and clap; shared release pieces; linux-amd64 and linux-arm64; `install.sh` verifies attestations | Accepted |
 
 ---
 
@@ -86,6 +87,25 @@ the job short for a page with no engine-specific code.
 
 **Source.** User, 2026-12-14 (browser checks in CI); spec 003 (Chromium only).
 
+## D-008 — CLI templates
+
+**Decision.** `cli/java-graalvm` uses picocli (with picocli-codegen for the native configuration), `cli/go` cobra and
+`cli/rust` clap (derive). What every CLI shares (`install.sh`, `package.sh`, `release-check.sh`, `smoke.sh`,
+`release-version.sh`, the `cli`, `cli-release` and `cli-nightly` workflows, `cli/docs/releasing.md`) lives once in
+`cli/_shared/`; each stack supplies `.github/actions/cli-setup` and `scripts/{version,build,check,nightly}.sh`.
+Releases are tag-triggered (`vX.Y.Z`) and build linux-amd64 and linux-arm64 on their own runners. `install.sh`
+checks the SHA-256, then the build provenance attestation with `gh attestation verify` when `gh` is logged in, and
+refuses without one under `--require-attestation`.
+
+**Why.** One copy of the release pieces keeps three stacks from drifting; native arm64 runners avoid cross-compiling
+GraalVM. Attestation checks bind a download to the repository's release workflow, beyond a checksum from the same
+place.
+
+**Rejected.** A copy of the release scripts per stack; cross-compiled arm64 builds; refusing to install without `gh`
+by default.
+
+**Source.** User, 2026-12-14 (picocli, cobra, clap; attestations); spec 004 (layout, targets).
+
 ---
 
 ## Questions and answers
@@ -99,3 +119,4 @@ the job short for a page with no engine-specific code.
 | Q5 | Which CI? | GitHub Actions, Linux only for now | Sets the workflows | D-005 |
 | Q6 | Who merges here? | The lead, after green CI | Sets this repo's process | D-006 |
 | Q7 | Do the frontend's browser checks run in CI? | Yes, on every PR; Chromium in CI | Sets the frontend job | D-007 |
+| Q8 | Which argument parsers, and what does a CLI release check? | picocli, cobra, clap; SHA-256 and, with `gh`, the attestation | Sets the CLI templates | D-008 |

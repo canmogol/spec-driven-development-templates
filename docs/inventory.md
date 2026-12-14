@@ -17,10 +17,10 @@ Last updated: 2026-12-14
 | Bucket | Items |
 | --- | --- |
 | common | 86 |
-| type | 33 |
-| stack | 41 |
+| type | 36 |
+| stack | 47 |
 | JHarness-only | 25 |
-| **All** | **185** |
+| **All** | **194** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -39,7 +39,7 @@ Last updated: 2026-12-14
 | Article IV: processes only through one runner with argv lists, never `sh -c` | type: backend | Also cli; an architecture test per stack |
 | Article V: all network traffic through one owner | type: backend | Outbound clients in one module, checked by an architecture test |
 | Article III: limit values configurable, never removable | type: backend | Limits from configuration, tests at each limit; Article VIII in common |
-| Article IX: every dependency builds under Native Image first | stack: java-graalvm | `cli/java-graalvm/` constitution article |
+| Article IX: every dependency builds under Native Image first | stack: java-graalvm | Done: a rule in `cli/java-graalvm/README.md` (the project's `cli/README.md`) |
 | Article I: one process, one binary | JHarness-only | The product's architecture |
 | Article II: the host owns every side effect | JHarness-only | Agent isolate design |
 | Article III: agent code untrusted, sandbox policy | JHarness-only | GraalJS isolates |
@@ -104,8 +104,8 @@ Last updated: 2026-12-14
 | "Each convention is a check" (conventions table with the check that enforces each) | common | Constitution Article IV |
 | A suppression is local, with a comment that says why | common | Constitution Article VIII |
 | Code rules: `api` facade, isolates, `ProcessRunner`, egress proxy | JHarness-only | Agent architecture |
-| Develop on the JVM; native builds in CI and before releases | stack: java-graalvm | `cli/java-graalvm/` |
-| Targets linux-amd64, linux-aarch64, macos-aarch64 | type: cli | Linux targets only for now (D-005) |
+| Develop on the JVM; native builds in CI and before releases | stack: java-graalvm | Done: `cli/java-graalvm/README.md`, `scripts/check.sh` |
+| Targets linux-amd64, linux-aarch64, macos-aarch64 | type: cli | Done for Linux: linux-amd64 and linux-arm64 (D-008); macOS later (D-005) |
 | Cloud-session notes (blocked hosts, ask the user for logs) | JHarness-only | About one working environment |
 | Main session supervises one subagent per spec | JHarness-only | How one maintainer organizes sessions |
 | Test terminal and browser work on Linux and macOS machines | JHarness-only | Linux only for now; revisit with macOS CI |
@@ -126,29 +126,29 @@ Last updated: 2026-12-14
 | `paths-ignore` for Markdown-only changes | common | Changed: CI runs on docs too, because `check_specs.py` reads them |
 | `push` on the default branch only; feature branches run through their PR | common | Same |
 | Maven retry settings for 429s (`MAVEN_ARGS`) and a retrying resolve step | stack: java | `backend/java/` |
-| Reusable `build.yml` per target (`workflow_call` with target and runner) | type: cli | Per-target builds |
-| One job per native image plus an aggregate job named after the target | stack: java-graalvm | `cli/java-graalvm/` |
+| Reusable `build.yml` per target (`workflow_call` with target and runner) | type: cli | Changed: a target matrix in `cli.yml` and `cli-release.yml`, the toolchain in `.github/actions/cli-setup` |
+| One job per native image plus an aggregate job named after the target | stack: java-graalvm | Not needed: one native image, one job per target |
 | JVM test job with a coverage summary in the job summary | stack: java | `backend/java/` |
-| Smoke run of the built binary on every PR | type: cli | `cli/` |
-| Release scripts and a candidate archive checked on every PR | type: cli | `release-check.sh` |
-| `-Ob` native builds on PRs, fully optimized on master and releases | stack: java-graalvm | `cli/java-graalvm/` |
+| Smoke run of the built binary on every PR | type: cli | Done: `cli/_shared/scripts/smoke.sh`, golden help texts |
+| Release scripts and a candidate archive checked on every PR | type: cli | Done: `cli/_shared/scripts/release-check.sh` in the `cli` jobs |
+| `-Ob` native builds on PRs, fully optimized on master and releases | stack: java-graalvm | Done: `-Ob` in CI, `-O2` in releases (`scripts/build.sh`) |
 | `ci-macos.yml`, macOS watchdog and rerun workflows | JHarness-only | Scarce macOS runners; Linux only (D-005) |
 | CodeQL `security-extended` on push, PR and weekly | stack: java | One CodeQL language per stack (go, javascript-typescript, rust too) |
 | Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | OWASP dependency-check here; govulncheck, npm audit, cargo-deny in the other stacks |
 | Nightly fuzzing per fuzz test | stack: java | Jazzer; Go and Rust fuzzers in their stacks |
 | Nightly mutation testing with a per-module threshold | stack: java | PIT; Stryker, cargo-mutants in their stacks |
 | Nightly SpotBugs with FindSecBugs as a report | stack: java | `backend/java/` |
-| Nightly native build with `--future-defaults=all` as a report | stack: java-graalvm | `cli/java-graalvm/` |
-| Release on tag: the tag matches the version, release notes file exists | type: cli | `release.yml` |
-| Release: checksums, install script, build provenance attestation, `gh release create --verify-tag` | type: cli | `release.yml` |
-| Release job permissions: `contents`, `id-token`, `attestations: write` only there | type: cli | `release.yml` |
+| Nightly native build with `--future-defaults=all` as a report | stack: java-graalvm | Done: `cli/java-graalvm/scripts/nightly.sh` |
+| Release on tag: the tag matches the version, release notes file exists | type: cli | Done: `cli-release.yml`, `release-version.sh` |
+| Release: checksums, install script, build provenance attestation, `gh release create --verify-tag` | type: cli | Done: `cli/_shared/.github/workflows/cli-release.yml` |
+| Release job permissions: `contents`, `id-token`, `attestations: write` only there | type: cli | Done: same file |
 | Homebrew tap update | type: cli | Later, with macOS |
 | Composite `host-setup` action (ripgrep, bubblewrap, pnpm, Yarn, uv, Rust, tool cache modes) | JHarness-only | Tools the agent drives inside its sandbox |
 | Model helper, reviewer weights and case-set jobs | JHarness-only | The agent's local reviewer model |
 | Dependabot weekly for actions, minor and patch grouped | common | `common/.github/dependabot.yml` |
 | Dependabot covers composite actions' folders too | common | Add `/.github/actions/*` when a project has one |
 | Dependabot per ecosystem, majors in their own PR, coupled libraries grouped | stack: java | Maven here; gomod, npm, cargo in their stacks |
-| Dependabot ignores GraalVM Innovation releases (stay on the LTS line) | stack: java-graalvm | `cli/java-graalvm/` |
+| Dependabot ignores GraalVM Innovation releases (stay on the LTS line) | stack: java-graalvm | Changed: GraalVM is the setup action's `java-version: "25"`, which Dependabot doesn't move |
 | PR template | common | New: `common/.github/pull_request_template.md` (JHarness had none) |
 
 ## 5. Scripts (`scripts/`)
@@ -165,11 +165,11 @@ Last updated: 2026-12-14
 | `spotbugs-summary.py` | stack: java | `backend/java/` |
 | `set-version.sh`: the version lives only in the pom | stack: java | One version source per stack |
 | `maven-resolve.sh`: read the build once, retrying 429s | stack: java | `backend/java/` |
-| `install.sh`: install a release after checking its SHA-256 | type: cli | `cli/` |
-| `package.sh`: release archive with LICENSE and README | type: cli | `cli/` |
-| `release-candidate.sh`: a release laid out locally from a CI run | type: cli | `cli/` |
-| `release-check.sh`: install from `file://` with a good and a tampered checksum | type: cli | `cli/` |
-| `release-version.sh`: tag matches the version, not a snapshot, notes exist | type: cli | `cli/` |
+| `install.sh`: install a release after checking its SHA-256 | type: cli | Done: `cli/_shared/scripts/install.sh`, plus `gh attestation verify` and `--require-attestation` |
+| `package.sh`: release archive with LICENSE and README | type: cli | Done: `cli/_shared/scripts/package.sh`, reproducible |
+| `release-candidate.sh`: a release laid out locally from a CI run | type: cli | Not yet: `release-check.sh` lays one out from a local build |
+| `release-check.sh`: install from `file://` with a good and a tampered checksum | type: cli | Done: also archive layout, a stand-in `gh`, `--require-attestation`, `http://` |
+| `release-version.sh`: tag matches the version, not a snapshot, notes exist | type: cli | Done: `cli/_shared/scripts/release-version.sh` with each stack's `version.sh` |
 | `homebrew-formula.sh` | type: cli | Later, with macOS |
 | `tui-pty-check.py`: drive the binary through a pseudo-terminal with recorded input | type: cli | Interactive CLIs |
 | `tui-tmux-check.py`: manual check at several terminal sizes | type: cli | Manual check |
@@ -195,8 +195,8 @@ Last updated: 2026-12-14
 | A threat model document | common | New: `common/docs/threat-model.md` (JHarness spread it over SECURITY.md and the suites) |
 | Prompt injection, malicious repository, sandbox escape and runaway-code suites | JHarness-only | Attacks on a coding agent |
 | `release-test.md`: a separate tester on clean machines before each release | type: cli | `cli/` |
-| `releasing.md`: once, each release, files, checking a download | type: cli | `cli/` |
-| `docs/releases/vX.Y.Z.md` release notes, required by the release workflow | type: cli | `cli/` |
+| `releasing.md`: once, each release, files, checking a download | type: cli | Done: `cli/_shared/docs/releasing.md` (the project's `cli/docs/`) |
+| `docs/releases/vX.Y.Z.md` release notes, required by the release workflow | type: cli | Done: `cli/docs/releases/` |
 | `p0-results.md`, `p1-gate.md`, `p2-gate.md`, `p3-gate.md`: gate runs recorded | common | Roadmap gates point to a recorded run |
 | `api.md` generated from the API definition | type: backend | OpenAPI reference |
 | `user-guide.md` | common | Each project writes its own; not a skeleton yet |
@@ -255,3 +255,19 @@ New items, not in the source project's frontend (a single hand-written viewer pa
 | Playwright on Chromium against `vite preview`, axe scan, screenshots and traces of failures as an artifact, browsers cached by Playwright version | stack: react-vite | Done: `frontend/react-vite/e2e/`, `.github/workflows/frontend.yml` |
 | `npm audit --audit-level=high` on every PR and nightly; CodeQL `javascript-typescript` | stack: react-vite | Done: `frontend/react-vite/.github/workflows/frontend.yml` |
 | Dependabot `npm`, minor and patch grouped, React and Vite each grouped | stack: react-vite | Done: `frontend/react-vite/.github/dependabot.yml` |
+
+## 10. CLI stacks: java-graalvm, go, rust (spec 004)
+
+New items for the three CLI templates, beyond the source project's single Java CLI.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| `hello --name X [--json]`, `--help`, `--version` from the build, exit codes 0, 1 and 2, golden help texts | type: cli | Done: each stack, `cli/_shared/scripts/smoke.sh` |
+| A stack-supplied composite action `.github/actions/cli-setup` with the CodeQL language as outputs, so the workflows are shared | type: cli | Done: `cli/*/.github/actions/cli-setup/` |
+| `install.sh` verifies the build provenance attestation with `gh` when it is logged in; `--require-attestation` refuses otherwise | type: cli | Done: `cli/_shared/scripts/install.sh` |
+| picocli with picocli-codegen writing the native configuration at compile time | stack: java-graalvm | Done: `cli/java-graalvm/pom.xml` |
+| Maven wrapper with the distribution's SHA-256, enforcer `requirePluginVersions`, `--strict-checksums` | stack: java-graalvm | Done: `cli/java-graalvm/.mvn/` |
+| cobra, `VERSION` embedded with `go:embed`, staticcheck and govulncheck as module tools | stack: go | Done: `cli/go/` |
+| Reproducible Go build (no cgo, `-trimpath`, no VCS or build ID) checked by two builds | stack: go | Done: `cli/go/scripts/check.sh` |
+| clap derive, static musl binaries, the architecture rule as clippy disallowed methods | stack: rust | Done: `cli/rust/` |
+| cargo-deny from a release checked by SHA-256; cargo-mutants nightly | stack: rust | Done: `cli/rust/scripts/tools.sh`, `nightly.sh` |

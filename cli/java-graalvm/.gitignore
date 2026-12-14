@@ -1,0 +1,3 @@
+# Maven output, release archives
+/target/
+/dist/

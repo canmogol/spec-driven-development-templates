@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directories: ["/", "/.github/actions/*"]
+    # The CLI templates' workflows and setup actions too (cli/root/, cli/*/root/).
+    directories: ["/", "/.github/actions/*", "/cli/root", "/cli/*/root/.github/actions/*"]
     schedule:
       interval: weekly
     groups:

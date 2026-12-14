@@ -1,0 +1,23 @@
+# cargo-deny: known vulnerabilities (the RustSec advisory database), licenses, duplicate crates and sources.
+
+[graph]
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+
+[advisories]
+# Every advisory fails, unmaintained and yanked crates too; an exception names the advisory and says why.
+yanked = "deny"
+ignore = []
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+confidence-threshold = 0.9
+# The CLI itself is `publish = false`; its license is the repository's.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

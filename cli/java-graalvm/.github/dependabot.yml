@@ -1,0 +1,13 @@
+# Appended to the project's .github/dependabot.yml by new-project.sh.
+version: 2
+updates:
+  # The CLI's Maven dependencies and plugins. GraalVM itself is the java-version in .github/actions/cli-setup: it
+  # stays on 25, the long-term line, until a person moves it.
+  - package-ecosystem: maven
+    directory: /cli
+    schedule:
+      interval: weekly
+    groups:
+      maven:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

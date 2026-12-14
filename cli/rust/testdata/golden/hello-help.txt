@@ -1,0 +1,8 @@
+Print a greeting
+
+Usage: {{PROJECT_SLUG}} hello [OPTIONS] --name <NAME>
+
+Options:
+      --name <NAME>  Who to greet
+      --json         Print the greeting as JSON
+  -h, --help         Print help
