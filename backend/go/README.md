@@ -1,22 +1,44 @@
-# Backend: Go
+# {{PROJECT_NAME}} — Backend (Go)
 
-Status: phase 2. This folder holds only this README; `new-project.sh` writes a stub `backend/README.md`.
+An HTTP server on Go's standard library (`net/http`), no framework.
 
-## Will contain
+## Layout
 
-| Item | From the inventory |
+| Path | What it is |
 | --- | --- |
-| A Go module with `go.sum` committed; `net/http` from the standard library unless a decision says otherwise | stack: go |
-| `gofmt -l`, `go vet`, staticcheck (pinned) | stack: go (build checks) |
-| `go test -race` on every PR; native fuzz tests (`FuzzXxx`) with their corpus replayed in every run, fuzzing nightly | stack: go |
-| An architecture test: `net/http` clients, `os/exec` and `os.Getenv` only in their own packages | stack: go (code conventions) |
-| govulncheck on `go.mod` changes and nightly | stack: go |
-| Mutation testing nightly (tool to pick) | stack: go |
-| CodeQL `go` | stack: go |
-| Coverage (`go test -cover`) as a report | stack: go |
-| Dependabot `gomod` | stack: go |
+| `cmd/server/` | `main`: reads the settings, serves, stops cleanly on SIGINT or SIGTERM |
+| `internal/api/` | The handlers: `GET /health`, `GET /api/hello?name=X` |
+| `internal/config/` | The one package that reads the environment; every limit has a default and a range |
+| `internal/archtest/` | The architecture test |
+| `check.sh` | Every check CI runs on a pull request |
 
-## TODO (phase 2)
+## Run and check
 
-1. A sample endpoint with its OpenAPI contract, contract test and integration test.
-2. The `backend` CI job with a pinned Go toolchain and module cache.
+Needs the Go version named in `go.mod`.
+
+```sh
+backend/check.sh                       # gofmt, go mod verify, go vet, staticcheck, build, go test -race
+go -C backend run ./cmd/server         # serves on :8080
+curl -s 'localhost:8080/api/hello?name=Ada'
+go -C backend tool govulncheck ./...   # known vulnerabilities, as the nightly job runs it
+go -C backend test -run '^$' -fuzz '^FuzzGreeting$' -fuzztime 30s ./internal/api
+```
+
+## Settings
+
+| Variable | Default | Range |
+| --- | --- | --- |
+| `PORT` | 8080 | 1–65535 |
+| `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
+| `READ_TIMEOUT_SECONDS` | 10 | 1–300 |
+
+## Rules the architecture test enforces
+
+| Only in | What |
+| --- | --- |
+| `internal/process/` | `os/exec`: processes start with argument lists, never a shell string |
+| `internal/config/` | `os.Getenv`, `os.LookupEnv`, `os.Environ` |
+| `internal/outbound/` | Outbound HTTP (`http.Client`, `http.Get`, ...) and `net.Dial` |
+
+The tools (`staticcheck`, `govulncheck`) are `tool` lines in `go.mod`, so `go.sum` pins them and Dependabot moves
+them.

@@ -1,0 +1,30 @@
+# Rows the generator adds to the project's docs/testing/README.md
+
+## Tests
+
+| Layer | What | Where | Runs |
+| --- | --- | --- | --- |
+| Backend unit | Settings and their limits, the greeting rule | `backend/test/` | CI `backend`, every PR |
+| Backend HTTP | `GET /health` and `GET /api/hello` through the Hono app (`app.request`) | `backend/test/app.test.ts` | CI `backend`, every PR |
+| Backend property | The greeting rule on generated strings (fast-check; the seed is printed on failure) | `backend/test/app.test.ts` | CI `backend`, every PR |
+| Backend mutation | Stryker on `src/` (but the Node entry); fails below the `break` score | `backend/stryker.config.json` | Nightly |
+
+## Checks
+
+| Check | Where | Fails on |
+| --- | --- | --- |
+| `npm ci --ignore-scripts` | CI `backend` (`backend/check.sh`) | A `package.json` that differs from `package-lock.json` |
+| Prettier `--check` | CI `backend` | A file not in Prettier's format |
+| ESLint, typescript-eslint `strictTypeChecked`, `--max-warnings 0` | CI `backend` | Any finding |
+| Portability and architecture rules (`backend/eslint.config.js`) | CI `backend` | Node modules or globals outside `src/node.ts`; `fetch` outside `src/outbound/` |
+| `tsc --noEmit`, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` | CI `backend` | A type error |
+| `npm audit --audit-level=high` | CI `backend vulnerabilities`: nightly and when `package.json` or the lockfile change | A high or critical advisory |
+| CodeQL `javascript-typescript`, `security-extended` | CI `backend codeql`: PRs touching `backend/`, pushes, weekly | Its alerts (code scanning) |
+
+## Not done and why
+
+| Not done | Why | Instead |
+| --- | --- | --- |
+| Backend coverage report | Needs another package; mutation testing measures the tests better | Stryker nightly |
+| Backend OpenAPI contract test | The sample has two endpoints; add the contract with the first real one | HTTP tests on the responses |
+| Backend Workers and Lambda@Edge entry files | Only Node is deployed for now | The lint rules keep `src/app.ts` portable |

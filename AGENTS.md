@@ -39,10 +39,20 @@ Files under `common/` and the stacks may use these; `new-project.sh` fills them 
 | `{{PROJECT_NAME}}` | `--name` |
 | `{{PROJECT_SLUG}}` | `--slug`, or the name in lower case joined by `-` |
 | `{{PROJECT_DESCRIPTION}}` | `--description` |
-| `{{DEFAULT_BRANCH}}` | `--default-branch` (`main` unless given) |
+| `{{DEFAULT_BRANCH}}` | `--default-branch` (`master` unless given) |
+| `{{MERGE}}` | `--merge`: `agent` (default) or `person`, who merges green PRs |
 | `{{DATE}}` | Today, `YYYY-MM-DD` |
 | `{{PARTS_LIST}}` | `backend/java, cli/go`, or "no parts yet" |
 | `{{PARTS_TABLE}}` | Table rows, one per part (README layout and tech stack) |
+
+## Stack folders
+
+`scripts/new_project.py` places a stack's files (its docstring has the table): workflows to the project's
+`.github/workflows/`, `.github/dependabot.yml` entries and `.github/required-checks` names appended to the project's,
+`testing.md` rows merged into `docs/testing/README.md`, the rest (its `README.md` included) to `TYPE/`. A part's CI job
+is named after its type (`backend`) and listed in its `.github/required-checks`, so `scripts/protect_branch.py`
+requires it. A backend's checks run from one script, `check.sh`, which the project's workflow and this repository's CI
+both call.
 
 ## Rules
 

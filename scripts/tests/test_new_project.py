@@ -63,7 +63,7 @@ class NewProjectTest(unittest.TestCase):
         self.assertIn("backend/java, frontend/react-vite, cli/go", roadmap)
         self.assertIn('branches: ["master"]', read(os.path.join(self.target, ".github/workflows/ci.yml")))
         self.assertIn("Ratified 2026-12-14", read(os.path.join(self.target, "product/constitution.md")))
-        self.assertIn("# To Do — Backend (java)", read(os.path.join(self.target, "backend/README.md")))
+        self.assertIn("# To Do — Backend (Java, Spring Boot)", read(os.path.join(self.target, "backend/README.md")))
         self.assertEqual("Read and follow AGENTS.md.\n", read(os.path.join(self.target, "CLAUDE.md")))
         self.assertFalse(os.path.exists(os.path.join(self.target, "scripts", "__pycache__")))
 
@@ -82,7 +82,10 @@ class NewProjectTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertEqual(0, check(self.target)[0])
         self.assertIn("no parts yet", read(os.path.join(self.target, "product/decisions.md")))
-        self.assertIn('branches: ["main"]', read(os.path.join(self.target, ".github/workflows/ci.yml")))
+        self.assertIn('branches: ["master"]', read(os.path.join(self.target, ".github/workflows/ci.yml")))
+        self.assertIn("\nmerge: agent\n", read(os.path.join(self.target, "AGENTS.md")))
+        self.assertIn("merge: agent", read(os.path.join(self.target, "product/decisions.md")))
+        self.assertEqual("common", read(os.path.join(self.target, ".github/required-checks")).split("\n")[-2])
         self.assertNotIn("{{", read(os.path.join(self.target, "README.md")))
 
     def test_a_non_empty_target_is_refused_and_left_alone(self):
@@ -183,6 +186,48 @@ class StackFilesTest(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("frontend/package-lock.json: missing for --part frontend/react-vite", out)
         self.assertIn(".github/workflows/frontend.yml: missing for --part frontend/react-vite", out)
+
+
+class BackendStacksTest(unittest.TestCase):
+    """Each backend stack: placed, filled, its required check added, and the project's own checks passing."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_each_backend_stack_is_placed_with_its_check_and_workflows(self):
+        for stack, manifest in (("java", "pom.xml"), ("go", "go.sum"), ("typescript", "package-lock.json"),
+                                ("rust", "Cargo.lock")):
+            target = os.path.join(self.tmp, stack)
+            code, out = run("--name", "Srv", "--merge", "person", "--part", f"backend/{stack}", target)
+            self.assertEqual(0, code, out)
+            self.assertEqual(0, check(target, f"backend/{stack}")[0], stack)
+            for rel in (f"backend/{manifest}", "backend/check.sh", ".github/workflows/backend.yml",
+                        ".github/workflows/backend-nightly.yml", ".github/workflows/backend-codeql.yml"):
+                self.assertTrue(os.path.isfile(os.path.join(target, rel)), f"{stack}: {rel}")
+            self.assertTrue(os.access(os.path.join(target, "backend/check.sh"), os.X_OK), stack)
+            self.assertFalse(os.path.exists(os.path.join(target, "backend/.github")), stack)
+            self.assertIn("# Srv — Backend", read(os.path.join(target, "backend/README.md")))
+            names = [s for s in read(os.path.join(target, ".github/required-checks")).splitlines()
+                     if s and not s.startswith("#")]
+            self.assertEqual(["common", "backend"], names, stack)
+            self.assertIn("directory: /backend\n", read(os.path.join(target, ".github/dependabot.yml")))
+            self.assertIn("\nmerge: person\n", read(os.path.join(target, "AGENTS.md")))
+            for script in ("check_required_checks.py", "check_lockfiles.py", "check_action_pins.py"):
+                p = subprocess.run([sys.executable, "-I", f"scripts/{script}", "."], cwd=target, text=True,
+                                   capture_output=True, check=False)
+                self.assertEqual(0, p.returncode, f"{stack} {script}: {p.stdout}{p.stderr}")
+
+    def test_a_backend_and_the_frontend_together(self):
+        target = os.path.join(self.tmp, "both")
+        code, out = run("--name", "Both", "--part", "backend/go", "--part", "frontend/react-vite", target)
+        self.assertEqual(0, code, out)
+        self.assertEqual(0, check(target, "backend/go", "frontend/react-vite")[0])
+        p = subprocess.run([sys.executable, "-I", "scripts/check_required_checks.py", "."], cwd=target, text=True,
+                           capture_output=True, check=False)
+        self.assertEqual(0, p.returncode, p.stdout)
 
 
 class TestingRowsTest(unittest.TestCase):

@@ -1,0 +1,5 @@
+# The Rust release this backend builds with; rustup installs it on first use. Raise it in its own pull request.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

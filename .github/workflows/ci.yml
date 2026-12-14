@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/linters
 
       - name: shellcheck
-        run: shellcheck -S warning scripts/*.sh common/.githooks/*
+        run: shellcheck -S warning scripts/*.sh common/.githooks/* backend/*/check.sh
 
       - name: actionlint
         env:
@@ -37,6 +37,7 @@ jobs:
         run: |
           actionlint .github/workflows/*.yml common/.github/workflows/*.yml
           actionlint frontend/react-vite/.github/workflows/*.yml
+          actionlint backend/*/.github/workflows/*.yml
 
       - name: ruff
         run: ruff check scripts common/scripts
@@ -46,6 +47,7 @@ jobs:
           python3 -I common/scripts/check_action_pins.py .
           python3 -I common/scripts/check_action_pins.py common
           python3 -I common/scripts/check_action_pins.py frontend/react-vite
+          for stack in backend/*/; do python3 -I common/scripts/check_action_pins.py "$stack"; done
 
   test:
     name: test
@@ -72,7 +74,7 @@ jobs:
   generate:
     name: generate (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +91,14 @@ jobs:
             parts: ""
           - name: frontend
             parts: frontend/react-vite
+          - name: backend-java
+            parts: backend/java
+          - name: backend-go
+            parts: backend/go
+          - name: backend-typescript
+            parts: backend/typescript
+          - name: backend-rust
+            parts: backend/rust
     defaults:
       run:
         shell: bash
@@ -107,7 +117,7 @@ jobs:
           args=()
           for part in $PARTS; do args+=(--part "$part"); done
           scripts/new-project.sh --name "Demo Project" --description "A project made by CI." \
-            --default-branch main --git "${args[@]}" "$RUNNER_TEMP/demo"
+            --git "${args[@]}" "$RUNNER_TEMP/demo"
           python3 -I scripts/check_generated.py "$RUNNER_TEMP/demo" "${args[@]}"
 
       - name: The project's own checks
@@ -122,6 +132,7 @@ jobs:
           python3 -I scripts/check_action_pins.py .
           python3 -I scripts/check_lockfiles.py .
           python3 -I scripts/check_specs.py .
+          python3 -I scripts/check_required_checks.py .
 
       - name: The project's first commit, with the guards on
         working-directory: ${{ runner.temp }}/demo
@@ -131,11 +142,56 @@ jobs:
           git config user.email ci@example.invalid
           git add -A
           git commit -q -m "Start from the templates"
-          if git commit -q --allow-empty -m "Second commit on main" 2>err.txt; then
-            echo "a second commit on main was not refused" >&2
+          if git commit -q --allow-empty -m "Second commit on master" 2>err.txt; then
+            echo "a second commit on master was not refused" >&2
             exit 1
           fi
-          grep -q "no commits on main" err.txt
+          grep -q "no commits on master" err.txt
+
+      # Each backend's own CI job (backend/STACK/.github/workflows/backend.yml), step for step, then the
+      # vulnerability scan its nightly workflow runs.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.name == 'backend-java'
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/java/pom.xml
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.name == 'backend-go'
+        with:
+          go-version-file: backend/go/go.mod
+          cache-dependency-path: backend/go/go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.name == 'backend-typescript'
+        with:
+          node-version-file: backend/typescript/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/typescript/package-lock.json
+
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        if: matrix.name == 'backend-rust'
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Backend checks and tests
+        if: startsWith(matrix.name, 'backend-')
+        working-directory: ${{ runner.temp }}/demo
+        run: backend/check.sh
+
+      - name: Backend vulnerability scan
+        if: startsWith(matrix.name, 'backend-') && matrix.name != 'backend-java'
+        working-directory: ${{ runner.temp }}/demo/backend
+        env:
+          STACK: ${{ matrix.name }}
+        run: |
+          case "$STACK" in
+            backend-go) go tool govulncheck ./... ;;
+            backend-typescript) npm audit --audit-level=high ;;
+            backend-rust) cargo deny check ;;
+          esac
 
       # The frontend's own CI job (frontend/react-vite/.github/workflows/frontend.yml), step for step.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

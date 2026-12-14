@@ -16,11 +16,11 @@ Last updated: 2026-12-14
 
 | Bucket | Items |
 | --- | --- |
-| common | 86 |
-| type | 33 |
-| stack | 41 |
+| common | 89 |
+| type | 34 |
+| stack | 49 |
 | JHarness-only | 25 |
-| **All** | **185** |
+| **All** | **197** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -36,9 +36,9 @@ Last updated: 2026-12-14
 | Article X: security rules tested; a security bug gets a regression test first | common | Article VI |
 | Article VII (part): secrets never reach logs or prompts | common | Article VI |
 | Article VIII: every action is an event with a host-stamped envelope | type: backend | Structured events with a server-stamped envelope |
-| Article IV: processes only through one runner with argv lists, never `sh -c` | type: backend | Also cli; an architecture test per stack |
-| Article V: all network traffic through one owner | type: backend | Outbound clients in one module, checked by an architecture test |
-| Article III: limit values configurable, never removable | type: backend | Limits from configuration, tests at each limit; Article VIII in common |
+| Article IV: processes only through one runner with argv lists, never `sh -c` | type: backend | Done (spec 002): each backend's architecture rule (ArchUnit, Go test, ESLint, clippy); also cli |
+| Article V: all network traffic through one owner | type: backend | Done (spec 002): outbound clients only in an `outbound` module, per stack's architecture rule |
+| Article III: limit values configurable, never removable | type: backend | Done (spec 002): settings with defaults and ranges, tests at each limit, per stack |
 | Article IX: every dependency builds under Native Image first | stack: java-graalvm | `cli/java-graalvm/` constitution article |
 | Article I: one process, one binary | JHarness-only | The product's architecture |
 | Article II: the host owns every side effect | JHarness-only | Agent isolate design |
@@ -125,7 +125,7 @@ Last updated: 2026-12-14
 | `timeout-minutes` on every job | common | Same |
 | `paths-ignore` for Markdown-only changes | common | Changed: CI runs on docs too, because `check_specs.py` reads them |
 | `push` on the default branch only; feature branches run through their PR | common | Same |
-| Maven retry settings for 429s (`MAVEN_ARGS`) and a retrying resolve step | stack: java | `backend/java/` |
+| Maven retry settings for 429s (`MAVEN_ARGS`) and a retrying resolve step | stack: java | Done (spec 002): retry settings in `backend/java/.mvn/maven.config`; no separate resolve step |
 | Reusable `build.yml` per target (`workflow_call` with target and runner) | type: cli | Per-target builds |
 | One job per native image plus an aggregate job named after the target | stack: java-graalvm | `cli/java-graalvm/` |
 | JVM test job with a coverage summary in the job summary | stack: java | `backend/java/` |
@@ -133,10 +133,10 @@ Last updated: 2026-12-14
 | Release scripts and a candidate archive checked on every PR | type: cli | `release-check.sh` |
 | `-Ob` native builds on PRs, fully optimized on master and releases | stack: java-graalvm | `cli/java-graalvm/` |
 | `ci-macos.yml`, macOS watchdog and rerun workflows | JHarness-only | Scarce macOS runners; Linux only (D-005) |
-| CodeQL `security-extended` on push, PR and weekly | stack: java | One CodeQL language per stack (go, javascript-typescript, rust too) |
-| Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | OWASP dependency-check here; govulncheck, npm audit, cargo-deny in the other stacks |
-| Nightly fuzzing per fuzz test | stack: java | Jazzer; Go and Rust fuzzers in their stacks |
-| Nightly mutation testing with a per-module threshold | stack: java | PIT; Stryker, cargo-mutants in their stacks |
+| CodeQL `security-extended` on push, PR and weekly | stack: java | Done (spec 002): `backend/*/.github/workflows/backend-codeql.yml`, one language per stack |
+| Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | Done (spec 002): osv-scanner (Java), govulncheck, npm audit, cargo-deny in `backend-nightly.yml`; any finding fails |
+| Nightly fuzzing per fuzz test | stack: java | Done for Go (spec 002, native fuzzing); Java and Rust use property tests instead (their `testing.md`) |
+| Nightly mutation testing with a per-module threshold | stack: java | Done (spec 002): PIT, Stryker, cargo-mutants; none for Go yet |
 | Nightly SpotBugs with FindSecBugs as a report | stack: java | `backend/java/` |
 | Nightly native build with `--future-defaults=all` as a report | stack: java-graalvm | `cli/java-graalvm/` |
 | Release on tag: the tag matches the version, release notes file exists | type: cli | `release.yml` |
@@ -147,7 +147,7 @@ Last updated: 2026-12-14
 | Model helper, reviewer weights and case-set jobs | JHarness-only | The agent's local reviewer model |
 | Dependabot weekly for actions, minor and patch grouped | common | `common/.github/dependabot.yml` |
 | Dependabot covers composite actions' folders too | common | Add `/.github/actions/*` when a project has one |
-| Dependabot per ecosystem, majors in their own PR, coupled libraries grouped | stack: java | Maven here; gomod, npm, cargo in their stacks |
+| Dependabot per ecosystem, majors in their own PR, coupled libraries grouped | stack: java | Done (spec 002): maven, gomod, npm, cargo in `backend/*/.github/dependabot.yml` |
 | Dependabot ignores GraalVM Innovation releases (stay on the LTS line) | stack: java-graalvm | `cli/java-graalvm/` |
 | PR template | common | New: `common/.github/pull_request_template.md` (JHarness had none) |
 
@@ -206,17 +206,17 @@ Last updated: 2026-12-14
 
 | Item | Bucket | Where it goes, or why not |
 | --- | --- | --- |
-| `javac -Xlint:all`, warnings are errors | stack: java | `backend/java/` |
-| Error Prone | stack: java | `backend/java/` |
+| `javac -Xlint:all`, warnings are errors | stack: java | Done (spec 002): `backend/java/pom.xml` |
+| Error Prone | stack: java | Done (spec 002): `backend/java/pom.xml`, every finding fails |
 | Checkstyle in `validate` | stack: java | `backend/java/` |
-| `ArchitectureTest`: clients, sockets, processes only in their owning files | type: backend | One per stack: ArchUnit-style test, Go package test, lint rule, clippy |
-| Environment read through one class, never `System.getenv` | stack: java | `backend/java/`; same rule per stack |
+| `ArchitectureTest`: clients, sockets, processes only in their owning files | type: backend | Done (spec 002): ArchUnit, a Go AST test, ESLint rules, clippy `disallowed-methods` |
+| Environment read through one class, never `System.getenv` | stack: java | Done (spec 002): in each backend's architecture rule |
 | Every thread named | stack: java | `backend/java/` |
 | `Locale.ROOT` for identifier case changes | stack: java | `backend/java/` |
 | Tests wait with `Await.until`; a real sleep says why on its line | common | Constitution Article III; the helper per stack |
 | Property tests on seeded generated inputs; seed printed on failure | common | Constitution Article III; a library per stack |
 | Fuzz seeds replayed in every test run; a finding becomes a seed file | type: backend | Also cli; Jazzer, Go fuzz, cargo-fuzz |
-| Mutation testing fails below a module threshold | type: backend | Nightly; tool per stack |
+| Mutation testing fails below a module threshold | type: backend | Done (spec 002): nightly, Java, TypeScript and Rust |
 | Coverage as a report, never a gate | common | Constitution Article IV (reports aren't gates) |
 | A trial for a report-only tool, then a gate-or-drop decision (SonarCloud, D-139, D-192) | common | Constitution Article IV; record the decision |
 | Keep test libraries that print instructions into build output out (D-193) | stack: java | `backend/java/` |
@@ -255,3 +255,22 @@ New items, not in the source project's frontend (a single hand-written viewer pa
 | Playwright on Chromium against `vite preview`, axe scan, screenshots and traces of failures as an artifact, browsers cached by Playwright version | stack: react-vite | Done: `frontend/react-vite/e2e/`, `.github/workflows/frontend.yml` |
 | `npm audit --audit-level=high` on every PR and nightly; CodeQL `javascript-typescript` | stack: react-vite | Done: `frontend/react-vite/.github/workflows/frontend.yml` |
 | Dependabot `npm`, minor and patch grouped, React and Vite each grouped | stack: react-vite | Done: `frontend/react-vite/.github/dependabot.yml` |
+
+## 10. Backend stacks and branch protection (spec 002)
+
+New items, chosen for the four backends and for the generated project's GitHub settings.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Spring Boot (Spring MVC), Maven wrapper with Maven's SHA-256, `--strict-checksums`, enforcer requiring pinned plugins | stack: java | Done: `backend/java/` |
+| Spotless with google-java-format in `validate` | stack: java | Done: `backend/java/pom.xml` |
+| `net/http` only; staticcheck and govulncheck pinned as `tool` lines in `go.mod` | stack: go | Done: `backend/go/go.mod` |
+| `gofmt -l`, `go vet`, `go mod verify`, `go test -race`; native fuzzing nightly | stack: go | Done: `backend/go/check.sh`, `backend-nightly.yml` |
+| Hono app with web-standard APIs only and a Node adapter entry file, kept portable by lint rules | stack: typescript | Done: `backend/typescript/src/`, `eslint.config.js` |
+| `tsc` strict, typescript-eslint `strictTypeChecked`, Prettier, Vitest with fast-check, Stryker nightly | stack: typescript | Done: `backend/typescript/` |
+| axum on tokio, `rust-toolchain.toml`, `--locked`, clippy pedantic `-D warnings`, `unsafe_code = "forbid"` | stack: rust | Done: `backend/rust/` |
+| cargo-deny (advisories, licenses, sources) and cargo-mutants nightly; proptest on every PR | stack: rust | Done: `backend/rust/deny.toml`, `backend-nightly.yml` |
+| One `check.sh` per backend that the project's workflow and the templates' CI both run | type: backend | Done: `backend/*/check.sh` |
+| `.github/required-checks` and a check that each name is a pull-request job | common | Done: `common/.github/required-checks`, `common/scripts/check_required_checks.py` |
+| Branch protection through `gh api`, run by a developer, never an agent, with `--dry-run` | common | Done: `common/scripts/protect_branch.py`; the agent hook refuses it |
+| `merge:` setting (`agent` or `person`) in `AGENTS.md`; the agent hook refuses `gh pr merge` under `person` | common | Done: `common/AGENTS.md`, `common/scripts/guard.py` |

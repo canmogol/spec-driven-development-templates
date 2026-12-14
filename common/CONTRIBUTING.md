@@ -27,6 +27,7 @@ python3 -m unittest discover -s scripts/tests -t scripts/tests   # the scripts' 
 python3 -I scripts/check_specs.py                                # every AC traced, every article answered
 python3 -I scripts/check_action_pins.py                          # every action pinned
 python3 -I scripts/check_lockfiles.py                            # every manifest locked
+python3 -I scripts/check_required_checks.py                      # branch protection names real jobs
 ```
 
 Linters, as CI runs them (install shellcheck, actionlint and ruff first):
@@ -46,6 +47,7 @@ ruff check scripts
 | Action pins | A `uses:` not pinned to a full commit SHA with `# vX.Y.Z` |
 | Lockfiles | A manifest without its lockfile, a floating version |
 | Specs | An untraced AC, an unanswered constitution article, a Done spec with open tasks |
+| Required checks | A name in `.github/required-checks` that no pull-request job has |
 | Attribution | An attribution line in the PR's commits, title or body |
 
 `docs/testing/README.md` lists every test and check, the parts' included. A finding that is right in general but wrong

@@ -18,6 +18,10 @@ Last updated: 2026-12-14
 | D-005 | CI is GitHub Actions only, Linux only for now | Accepted |
 | D-006 | This repository works through branches and pull requests; the lead merges them | Accepted |
 | D-007 | The frontend template's Playwright browser checks run in CI on every PR, on Chromium | Accepted |
+| D-008 | Backend frameworks: Spring Boot (Java), `net/http` (Go), Hono on Node kept portable (TypeScript), axum (Rust) | Accepted |
+| D-009 | Generated projects' default branch is `master` | Accepted |
+| D-010 | In a generated project the agent merges green PRs, unless `AGENTS.md` says `merge: person` | Accepted |
+| D-011 | Branch protection is a script a developer runs, never an agent | Accepted |
 
 ---
 
@@ -86,6 +90,52 @@ the job short for a page with no engine-specific code.
 
 **Source.** User, 2026-12-14 (browser checks in CI); spec 003 (Chromium only).
 
+## D-008 — Backend frameworks
+
+**Decision.** `backend/java` uses Spring Boot (Spring MVC) with the Maven wrapper; `backend/go` uses the standard
+library's `net/http`; `backend/typescript` uses Hono on Node through `@hono/node-server`, with web-standard APIs only
+in the app so it can move to Cloudflare Workers or AWS Lambda@Edge (an adapter entry file per runtime); `backend/rust`
+uses axum on tokio.
+
+**Why.** The most used choice per language, or none where the standard library is enough (Go).
+
+**Rejected.** Quarkus or Micronaut, Express or Fastify (Node-only), Actix.
+
+**Source.** User, 2026-12-14.
+
+## D-009 — Generated projects default to `master`
+
+**Decision.** `new-project.sh --default-branch` defaults to `master`.
+
+**Why.** The source project and this repository use `master`; one name in every repository the templates make.
+
+**Source.** User, 2026-12-14.
+
+## D-010 — Who merges in a generated project
+
+**Decision.** A generated `AGENTS.md` has a `merge:` setting: `agent` (the default; the agent that wrote the spec
+merges a green, `MERGEABLE` PR) or `person` (the agent stops at a ready PR; the agent hook refuses `gh pr merge`).
+`new-project.sh --merge person` starts a project with the second.
+
+**Why.** Green PRs don't wait for a person, but a project that needs a person's look before each merge can say so in
+one line that a tool enforces.
+
+**Source.** User, 2026-12-14.
+
+## D-011 — Branch protection by a developer
+
+**Decision.** `scripts/protect_branch.py` turns on branch protection through `gh api`: a pull request, every check in
+`.github/required-checks`, no force pushes, no deletion, admins included. A developer runs it once after the first
+push; its header and `AGENTS.md` say an agent never does, and the agent hook refuses it (but `--dry-run`) and any
+`gh api` write to branch protection or rulesets. Only spec 002 writes it.
+
+**Why.** The rules an agent works under shouldn't be set, or loosened, by the agent; the server then enforces what
+the hooks enforce locally.
+
+**Rejected.** Rulesets (same effect, more API surface); an agent running it with the developer's token.
+
+**Source.** User, 2026-12-14.
+
 ---
 
 ## Questions and answers
@@ -99,3 +149,7 @@ the job short for a page with no engine-specific code.
 | Q5 | Which CI? | GitHub Actions, Linux only for now | Sets the workflows | D-005 |
 | Q6 | Who merges here? | The lead, after green CI | Sets this repo's process | D-006 |
 | Q7 | Do the frontend's browser checks run in CI? | Yes, on every PR; Chromium in CI | Sets the frontend job | D-007 |
+| Q8 | Which backend frameworks? | Spring Boot, `net/http`, Hono (portable), axum | Sets the backend templates | D-008 |
+| Q9 | Generated projects' default branch? | `master` | Sets the generator default | D-009 |
+| Q10 | Who merges in a generated project? | The agent, with a documented switch to a person | Sets `AGENTS.md` and the guard | D-010 |
+| Q11 | Who turns on branch protection? | A developer, with a script; never an agent | Sets `protect_branch.py` and the guard | D-011 |
