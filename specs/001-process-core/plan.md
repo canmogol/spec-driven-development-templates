@@ -46,7 +46,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-14
 - [x] `python3 -m unittest discover -s scripts/tests -t scripts/tests`
 - [x] `shellcheck -S warning`, `actionlint`, `ruff check` on the scripts and workflows
 - [x] A search of the tree for addresses, home paths and vendor names finds none
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 
