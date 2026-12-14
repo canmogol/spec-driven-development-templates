@@ -2,7 +2,7 @@
 """Counts docs/inventory.md's items per bucket and checks its Totals table against the count.
 
 Items are the rows of every table whose header starts `| Item | Bucket |`. A bucket is `common`, `type: ...`,
-`stack: ...` or `JHarness-only`; anything else is an error.
+`stack: ...` or `Source-only`; anything else is an error.
 
 Usage: python3 -I scripts/count_inventory.py [INVENTORY]
 """
@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUCKETS = ("common", "type", "stack", "JHarness-only")
+BUCKETS = ("common", "type", "stack", "Source-only")
 
 
 def count(text):

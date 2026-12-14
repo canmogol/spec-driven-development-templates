@@ -14,7 +14,7 @@ SAMPLE = """# Inventory
 | common | {common} |
 | type | 1 |
 | stack | 1 |
-| JHarness-only | 1 |
+| Source-only | 1 |
 | **All** | **{all}** |
 
 ## 1. Area
@@ -24,7 +24,7 @@ SAMPLE = """# Inventory
 | A | common | x |
 | B | type: cli | x |
 | C | stack: go | x |
-| D | JHarness-only | x |
+| D | Source-only | x |
 | E | common | x |
 """
 
@@ -46,7 +46,7 @@ class CountInventoryTest(unittest.TestCase):
     def test_matching_totals_pass(self):
         code, out = run(SAMPLE.format(common=2, all=5))
         self.assertEqual(0, code, out)
-        self.assertIn("common 2, type 1, stack 1, JHarness-only 1, All 5", out)
+        self.assertIn("common 2, type 1, stack 1, Source-only 1, All 5", out)
 
     def test_stale_totals_fail(self):
         code, out = run(SAMPLE.format(common=3, all=6))

@@ -29,7 +29,7 @@ projects and checks them.
 
 | ID | Criterion |
 | --- | --- |
-| AC-01 | `docs/inventory.md` sorts every rule, file, job and check of the source project into common, type, stack or JHarness-only (with the reason), one table per area, one line per item; `scripts/count_inventory.py` fails when its Totals table differs from the tables. |
+| AC-01 | `docs/inventory.md` sorts every rule, file, job and check of the source project into common, type, stack or Source-only (with the reason), one table per area, one line per item; `scripts/count_inventory.py` fails when its Totals table differs from the tables. |
 | AC-02 | The repository has `AGENTS.md`, a one-line `CLAUDE.md` pointing to it, `product/constitution.md` with a check table, `product/roadmap.md`, `product/decisions.md` (the user's decisions of 2026-12-14), `CONTRIBUTING.md` and a `README.md` with the layout and how to start a project. |
 | AC-03 | `common/` holds `AGENTS.md` with the spec flow written out (start, ask, write, decide, implement, finish, merge, changelog), a one-line `CLAUDE.md`, `product/` skeletons with `{{PLACEHOLDERS}}`, `specs/000-template/`, `docs/testing/README.md` with a "Not done and why" table, `docs/threat-model.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, a PR template and `.github/dependabot.yml`. |
 | AC-04 | `common/scripts/check_action_pins.py` fails, naming file and line, on any `uses:` in workflows or composite actions not pinned to a 40-hex SHA with `# vX.Y.Z`; its tests cover tags, short and upper-case SHAs, missing comments, composite actions and Docker images. |
