@@ -1,5 +1,5 @@
 // Command {{CLI_NAME}} is the project's command-line program. The commands live in internal/cli; this file only
-// connects them to the process: arguments, standard streams and the exit code.
+// connects them to the process: arguments, the environment, standard streams and the exit code.
 package main
 
 import (
@@ -19,5 +19,5 @@ var version string
 const name = "{{CLI_NAME}}"
 
 func main() {
-	os.Exit(cli.Run(name, strings.TrimSpace(version), os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(cli.Run(name, strings.TrimSpace(version), os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr))
 }

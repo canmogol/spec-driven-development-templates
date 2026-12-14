@@ -101,10 +101,12 @@ func TestAnUnwritableStdoutExitsOne(t *testing.T) {
 		t.Skip("no /dev/full here")
 	}
 	defer full.Close()
-	cmd := exec.Command(binary, "hello", "--name", "Ada")
-	cmd.Stdout = full
-	var exit *exec.ExitError
-	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		t.Fatalf("got %v, want exit 1", err)
+	for _, args := range [][]string{{"hello", "--name", "Ada"}, {"--help"}, {"--version"}} {
+		cmd := exec.Command(binary, args...)
+		cmd.Stdout = full
+		var exit *exec.ExitError
+		if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			t.Errorf("%q: got %v, want exit 1", args, err)
+		}
 	}
 }
