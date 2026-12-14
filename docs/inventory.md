@@ -16,11 +16,11 @@ Last updated: 2026-12-14
 
 | Bucket | Items |
 | --- | --- |
-| common | 89 |
-| type | 37 |
-| stack | 55 |
+| common | 92 |
+| type | 38 |
+| stack | 56 |
 | JHarness-only | 25 |
-| **All** | **206** |
+| **All** | **211** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -134,7 +134,7 @@ Last updated: 2026-12-14
 | `-Ob` native builds on PRs, fully optimized on master and releases | stack: java-graalvm | Done: `-Ob` in CI, `-O2` in releases (`scripts/build.sh`) |
 | `ci-macos.yml`, macOS watchdog and rerun workflows | JHarness-only | Scarce macOS runners; Linux only (D-005) |
 | CodeQL `security-extended` on push, PR and weekly | stack: java | Done (spec 002): `backend/*/.github/workflows/backend-codeql.yml`, one language per stack |
-| Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | Done (spec 002): osv-scanner (Java), govulncheck, npm audit, cargo-deny in `backend-nightly.yml`; any finding fails |
+| Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | Done (spec 002): osv-scanner (Java), govulncheck, npm audit, cargo-deny in `backend-nightly.yml`; any finding fails. Spec 005: osv-scanner in `cli/java-graalvm` too |
 | Nightly fuzzing per fuzz test | stack: java | Done for Go (spec 002, native fuzzing); Java and Rust use property tests instead (their `testing.md`) |
 | Nightly mutation testing with a per-module threshold | stack: java | Done (spec 002): PIT, Stryker, cargo-mutants; none for Go yet |
 | Nightly SpotBugs with FindSecBugs as a report | stack: java | `backend/java/` |
@@ -290,3 +290,15 @@ New items for the three CLI templates, beyond the source project's single Java C
 | Reproducible Go build (no cgo, `-trimpath`, no VCS or build ID) checked by two builds | stack: go | Done: `cli/go/scripts/check.sh` |
 | clap derive, static musl binaries, the architecture rule as clippy disallowed methods | stack: rust | Done: `cli/rust/` |
 | cargo-deny from a release checked by SHA-256; cargo-mutants nightly | stack: rust | Done: `cli/rust/scripts/tools.sh`, `nightly.sh` |
+
+## 12. Follow-up fixes (spec 005)
+
+New items from the first review of the stacks.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Checks that need no repository secret: osv-scanner on a CycloneDX list instead of OWASP dependency-check | stack: java-graalvm | Done: `cli/java-graalvm/scripts/nightly.sh`, `pom.xml` (D-013) |
+| The frontend CI job listed in `.github/required-checks`, so branch protection requires it | type: frontend | Done: `frontend/react-vite/.github/required-checks` |
+| A nightly check that pinned toolchains (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) aren't behind the newest stable release | common | Done: `common/scripts/check_toolchains.py`, `common/.github/workflows/toolchains.yml` (D-014) |
+| Each stack's CodeQL job run on its generated project in the templates' CI, nothing uploaded | common | Done: `codeql` job in `.github/workflows/ci.yml`, `scripts/codeql_job.py` (D-015) |
+| Hand-kept manifests and toolchains documented, with the nightly check as the signal | common | Done: `README.md`, `CONTRIBUTING.md` (D-014) |

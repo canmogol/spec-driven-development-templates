@@ -11,7 +11,7 @@ verify it, and tools find the problems before a reviewer does.
 | `common/` | What every project gets: `AGENTS.md` with the spec flow, `product/` skeletons, `specs/000-template/`, testing index, threat model, PR template, Dependabot, CI, checks and guards |
 | `backend/{java,go,typescript,rust}/` | Backend stacks: Spring Boot, `net/http`, Hono, axum |
 | `frontend/react-vite/` | Frontend stack: TypeScript, React, Vite, Vitest, Playwright browser checks in CI |
-| `cli/{java-graalvm,go,rust}/` | CLI stacks (phase 2) |
+| `cli/{java-graalvm,go,rust}/` | CLI stacks: picocli on GraalVM Native Image, cobra, clap |
 | `scripts/new-project.sh` | Puts `common/` and the chosen stacks together into a new folder |
 | `docs/inventory.md` | Where every template item comes from |
 | `product/`, `specs/` | This repository's own process |
@@ -48,8 +48,16 @@ verify it, and tools find the problems before a reviewer does.
 | shellcheck, actionlint, ruff | CI |
 | Frontend: format, lint, types, unit and browser tests, CSP and bundle budget, npm audit, CodeQL | CI `frontend` jobs |
 | Backend: format, lint, types or `-Werror`, unit, HTTP and architecture tests; vulnerability scan, fuzz or mutation nightly; CodeQL | CI `backend` jobs |
+| CLI: format, lint, `-Werror` or clippy, tests on the built binary, release pieces; vulnerability scan; fuzz or mutation nightly; CodeQL | CI `cli` jobs |
 | Required checks name real pull-request jobs | CI |
+| Toolchain pins (`rust-toolchain.toml`, `.nvmrc`, `go.mod`, Maven wrapper) not older than the newest stable release | Nightly `toolchains` workflow |
 | A pull request and the required checks before a merge | GitHub branch protection |
+
+## Keeping the stacks current
+
+Dependabot can't read the CLI stacks' Go, Cargo and Maven manifests (they hold placeholders), and it moves no
+toolchain pin, so those are updated by hand; the nightly `toolchains` workflow (`common/scripts/check_toolchains.py`)
+is the signal that one is behind. Generated projects get the same nightly check. See `CONTRIBUTING.md`.
 
 ## License
 
