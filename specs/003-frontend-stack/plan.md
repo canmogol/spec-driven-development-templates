@@ -46,7 +46,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-14
 
 - [x] `npm run check` and `npm run e2e` in a generated project
 - [x] `python3 -m unittest discover -s scripts/tests -t scripts/tests`, ruff, actionlint, action pins
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 

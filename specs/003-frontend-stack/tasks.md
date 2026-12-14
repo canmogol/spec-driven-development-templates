@@ -19,7 +19,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 ## Group 4 — Docs and template CI
 - [x] T007 `testing.md` rows, inventory rows, type and repository READMEs (AC-07)
 - [x] T008 Template CI: lint and pin the stack workflow, `frontend` generate entry running the checks and browser checks (AC-07)
-- [ ] T009 CI green (AC-01 to AC-07)
+- [x] T009 CI green (AC-01 to AC-07)
 
 ## Traceability
 
