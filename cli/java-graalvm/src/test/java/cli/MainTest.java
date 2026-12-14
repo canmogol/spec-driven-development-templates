@@ -52,6 +52,11 @@ class MainTest {
   }
 
   @Test
+  void theNameIsThePomsCliName() {
+    assertEquals(Version.name(), Main.NAME);
+  }
+
+  @Test
   void helloGreets() {
     assertEquals(
         new Result(ExitCodes.OK, "Hello, Ada!" + System.lineSeparator(), ""),
@@ -79,16 +84,17 @@ class MainTest {
 
   @ParameterizedTest
   @MethodSource("usageErrors")
-  void usageErrorsExitTwoWithAMessage(String[] args) {
+  void usageErrorsExitTwoWithAMessageAndTheUsage(String[] args) {
     Result result = run(args);
     String name = String.join(" ", args);
     assertEquals(ExitCodes.USAGE, result.code(), name);
     assertEquals("", result.out(), name);
-    assertTrue(!result.err().isBlank(), name);
+    assertTrue(result.err().contains("Usage:"), name + ": " + result.err());
   }
 
-  @Test
-  void aFailedWriteExitsOne() {
+  @ParameterizedTest
+  @CsvSource({"hello --name Ada", "--help", "--version", "hello --help"})
+  void aFailedWriteExitsOne(String args) {
     Writer broken =
         new Writer() {
           @Override
@@ -105,10 +111,8 @@ class MainTest {
           public void close() {}
         };
     StringWriter err = new StringWriter();
-    int code =
-        Main.run(
-            new String[] {"hello", "--name", "Ada"}, new PrintWriter(broken), new PrintWriter(err));
-    assertEquals(ExitCodes.FAILURE, code);
+    int code = Main.run(args.split(" "), new PrintWriter(broken), new PrintWriter(err));
+    assertEquals(ExitCodes.FAILURE, code, args);
     assertTrue(err.toString().contains("writing the output failed"), err.toString());
   }
 

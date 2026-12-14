@@ -20,7 +20,7 @@ import picocli.CommandLine.Spec;
     description = "The project's command-line program",
     subcommands = {HelloCommand.class})
 public final class Main implements Callable<Integer> {
-  /** The program's name, as the help and the version print it. */
+  /** The program's name for the help and version: pom.xml's cli.name (MainTest checks). */
   static final String NAME = "{{CLI_NAME}}";
 
   @Spec CommandSpec spec;

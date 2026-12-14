@@ -9,7 +9,7 @@
 # Usage: scripts/release-check.sh [BIN]   (without BIN, scripts/build.sh builds one)
 set -eu
 cli=$(cd "$(dirname "$0")/.." && pwd)
-name="{{CLI_NAME}}"
+name=$("$cli/scripts/name.sh")
 repo=test-owner/test-repo
 bin=${1:-}
 [ -n "$bin" ] || bin=$("$cli/scripts/build.sh")
@@ -53,8 +53,10 @@ if cmp -s "$archive" "$work/again/$file"; then pass "package.sh is reproducible"
 if (cd "$dist" && sha256sum -c SHA256SUMS >/dev/null); then pass "SHA256SUMS"; else fail "SHA256SUMS"; fi
 
 # 3. install.sh, with the repository written in as the release job does.
-sed "s|^default_repo=\"\"\$|default_repo=\"$repo\"|" "$cli/scripts/install.sh" >"$dist/install.sh"
+sed -e "s|^name=\"\"\$|name=\"$name\"|" -e "s|^default_repo=\"\"\$|default_repo=\"$repo\"|" \
+  "$cli/scripts/install.sh" >"$dist/install.sh"
 if grep -q "^default_repo=\"$repo\"\$" "$dist/install.sh"; then pass "install.sh names the repository"; else fail "install.sh has no default_repo line to fill"; fi
+if grep -q "^name=\"$name\"\$" "$dist/install.sh"; then pass "install.sh names the program"; else fail "install.sh has no name line to fill"; fi
 
 # The tools install.sh needs, and nothing else: so the real gh, if any, isn't found.
 mkdir -p "$work/path" "$work/gh"

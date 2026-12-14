@@ -19,6 +19,9 @@
   <name>{{PROJECT_SLUG}}</name>
 
   <properties>
+    <!-- The program's name, in one place: the binary, version.properties (Main.NAME must match; MainTest checks)
+         and scripts/name.sh read it. -->
+    <cli.name>{{CLI_NAME}}</cli.name>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -242,7 +245,7 @@
               </execution>
             </executions>
             <configuration>
-              <imageName>{{CLI_NAME}}</imageName>
+              <imageName>${cli.name}</imageName>
               <mainClass>cli.Main</mainClass>
               <buildArgs>
                 <buildArg>${native.optimize}</buildArg>

@@ -8,4 +8,4 @@ cd "$(dirname "$0")/.."
 optimize=-Ob
 [ "${CLI_RELEASE:-}" != 1 ] || optimize=-O2
 ./mvnw -B -Pnative -DskipTests "-Dnative.optimize=$optimize" package >&2
-echo "$(pwd)/target/{{CLI_NAME}}"
+echo "$(pwd)/target/$(scripts/name.sh)"
