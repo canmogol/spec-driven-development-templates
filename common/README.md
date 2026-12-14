@@ -1,0 +1,20 @@
+# {{PROJECT_NAME}}
+
+{{PROJECT_DESCRIPTION}}
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+{{PARTS_TABLE}}
+| `product/` | Mission, roadmap, user stories, tech stack, constitution, decisions |
+| `specs/` | One folder per feature: `spec.md`, `plan.md`, `tasks.md`; `000-template/` to copy |
+| `docs/` | Testing index, threat model |
+| `scripts/` | Checks and guards, with their tests |
+| `.githooks/` | Git hooks that run the guards |
+
+## Start here
+
+1. `git config core.hooksPath .githooks`
+2. Read `AGENTS.md` (the spec flow) and `CONTRIBUTING.md` (build and checks).
+3. Fill in `product/mission.md`, `product/user-stories.md` and Phase 1 of `product/roadmap.md`.

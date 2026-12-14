@@ -1,0 +1,12 @@
+# Weekly version updates. Every action is pinned to a commit SHA with its release as a comment; Dependabot moves both.
+# The backend, frontend and cli templates add their ecosystems (maven, gomod, npm, cargo) below.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
