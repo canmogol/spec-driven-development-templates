@@ -196,7 +196,8 @@ class TestingRowsTest(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp, "docs", "testing"))
         self.index = os.path.join(self.tmp, "docs", "testing", "README.md")
         with open(self.index, "w", encoding="utf-8") as f:
-            f.write("# T\n\n## Empty\n\nNone.\n\n## Checks\n\n| Check | Where |\n| --- | --- |\n| a | b |\n\n## Other\n\nText.\n")
+            f.write("# T\n\n## Empty\n\nNone.\n\n## Checks\n\n| Check | Where |\n| --- | --- |\n| a | b |\n\n"
+                    "## Other\n\nText.\n")
         self.rows = os.path.join(self.tmp, "testing.md")
 
     def tearDown(self):
