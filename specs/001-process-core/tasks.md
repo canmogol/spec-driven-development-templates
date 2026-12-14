@@ -28,7 +28,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 ## Group 5 — Template CI and checks
 - [x] T014 `.github/workflows/ci.yml`, the linters action, Dependabot (AC-10)
 - [x] T015 Search the tree for addresses, home paths, machine names, tokens, assistant and model vendor names (AC-11)
-- [ ] T016 CI green (AC-04 to AC-10)
+- [x] T016 CI green (AC-04 to AC-10)
 
 ## Traceability
 
