@@ -245,8 +245,11 @@ def main(argv):
     p.add_argument("--serve", default=os.path.join(ROOT, "backend", "serve.sh"))
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--examples", default=os.path.join(ROOT, "contract", "examples"))
-    p.add_argument("command", nargs="*")
-    args = p.parse_args(argv[1:])
+    # The command after "--" is split off here: argparse's handling of "--" before a positional differs by version.
+    rest = argv[1:]
+    command = rest[rest.index("--") + 1:] if "--" in rest else []
+    args = p.parse_args(rest[:rest.index("--")] if "--" in rest else rest)
+    args.command = command
     try:
         return replay(args) if args.mode == "replay" else run(args)
     except Bad as e:
