@@ -1,6 +1,6 @@
 # Plan 007 — More lessons from the To Do app
 
-Spec: `spec.md` · Status: In progress · Created: 2026-12-14
+Spec: `spec.md` · Status: Done · Created: 2026-12-14
 
 ## Approach
 
@@ -46,7 +46,7 @@ Spec: `spec.md` · Status: In progress · Created: 2026-12-14
 - [x] Generated projects, locally: `backend/check.sh` for Go, TypeScript, Rust and Java; `cli/check.sh` for Go and
   Rust; `./mvnw verify` for the Java CLI; `frontend/check.sh` with the browser checks
 - [x] Contract replay against every backend stack; the page and the Go CLI against the Go backend
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 

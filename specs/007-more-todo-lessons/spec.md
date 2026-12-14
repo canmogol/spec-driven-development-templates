@@ -1,6 +1,6 @@
 # Spec 007 — More lessons from the To Do app
 
-Status: In progress · Phase: P3 · Created: 2026-12-14
+Status: Done · Phase: P3 · Created: 2026-12-14
 
 ## Summary
 
