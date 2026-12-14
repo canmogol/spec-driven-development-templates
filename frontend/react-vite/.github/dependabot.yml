@@ -1,0 +1,19 @@
+# Appended to the project's .github/dependabot.yml by new-project.sh.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Minor and patch updates in one PR; majors each in their own.
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+        exclude-patterns: ["react", "react-dom", "@types/react", "@types/react-dom", "vite", "@vitejs/*"]
+      # React and its types move together; Vite and its plugin too.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      vite:
+        patterns: ["vite", "@vitejs/*"]
