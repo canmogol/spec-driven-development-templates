@@ -44,7 +44,7 @@ ruff check scripts common/scripts
 | `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs |
 | `generate` | A generated project with a missing file, an unfilled placeholder, or a failing check or test of its own |
 | `cli` | A generated CLI (per stack) whose `cli/scripts/check.sh` or `release-check.sh` fails |
-| `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project; results aren't uploaded |
+| `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
 | `attribution` | An attribution line in the PR's commits, title or body |
 
 The `toolchains` workflow runs nightly, never on pull requests: `common/scripts/check_toolchains.py` on every stack.

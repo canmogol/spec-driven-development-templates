@@ -192,8 +192,8 @@ blocking anyone's pull request on an upstream release.
 
 **Decision.** The templates' CI has one `codeql` job with a matrix row per stack. Each row generates the project,
 reads the settings of the stack's own CodeQL job with `scripts/codeql_job.py` (which refuses a step it doesn't
-know), runs the same setup, init, build and analyze steps with `upload: never`, and grants no `security-events`
-permission.
+know), runs the same setup, init, build and analyze steps with `upload: never`, grants no `security-events` permission,
+and fails on any finding: a finding in the sample code would make every new project's first pull request red.
 
 **Why.** actionlint shows a CodeQL job is well formed, not that CodeQL can analyze the code; reading the settings from
 the generated workflow keeps the proof in step with what projects get.

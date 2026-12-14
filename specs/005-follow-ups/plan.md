@@ -8,7 +8,9 @@ Spec: `spec.md` · Status: In progress · Created: 2026-12-14
   shared `cli-nightly.yml` stays stack-neutral; the binary is pinned per architecture and checked before it is moved
   into place.
 - Frontend: a `required-checks` file like the other types. It exposed a bug: `check_required_checks.py` took the
-  CodeQL step's `paths:` config for a trigger filter; it now reads filters from the `on:` block only.
+  CodeQL step's `paths:` config for a trigger filter; it now reads filters under `on.pull_request` only.
+- The first `codeql` run found the To Do app's `js/bad-tag-filter` alert in `check-dist.ts`; the job now fails on
+  any finding, and the regex ends a script tag as browsers do.
 - Toolchains: one stdlib script, one feed per toolchain, fetched at most once per run; feeds can be pointed elsewhere
   with `--feed NAME=URL`, which the tests use with file:// stand-ins. Only a pin that is behind fails; an unknown
   feed is reported. Nightly workflow only, in `common/` and in this repository.
@@ -46,9 +48,20 @@ Spec: `spec.md` · Status: In progress · Created: 2026-12-14
 
 ## CodeQL times
 
-| Row | Time |
-| --- | --- |
-| (recorded from the first CI run) | |
+First CI run (PR 7), each row from start to finish. The whole run took about 6.5 minutes; the slowest rows of
+`cli` and `generate` take 2 to 2.5 minutes, so the `codeql` rows (8 more runners) don't lengthen it and stay on pull
+requests.
+
+| Row | Time | Findings |
+| --- | --- | --- |
+| backend/java | 2:02 | 0 |
+| backend/go | 1:12 | 0 |
+| backend/typescript | 0:55 | 0 |
+| backend/rust | 2:15 | 0 |
+| frontend/react-vite | 0:59 | 1 (`js/bad-tag-filter` in `check-dist.ts`, fixed by T009) |
+| cli/go | 1:15 | 0 |
+| cli/rust | 2:41 | 0 |
+| cli/java-graalvm | 1:31 | 0 |
 
 ## Risks
 
