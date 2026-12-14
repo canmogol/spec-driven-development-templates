@@ -43,7 +43,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-14
 - [x] shellcheck, actionlint, ruff, action pins, inventory totals, specs
 - [x] Each stack generated and its `cli/scripts/check.sh` and `release-check.sh` passing locally
 - [x] Go and Java nightly scripts run once locally
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 

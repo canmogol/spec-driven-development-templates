@@ -20,7 +20,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 
 ## Group 4 — Docs
 - [x] T009 `testing.md` rows, inventory, D-012, roadmap, CLI READMEs (AC-10)
-- [ ] T010 CI green (AC-01 to AC-10)
+- [x] T010 CI green (AC-01 to AC-10)
 
 ## Traceability
 
