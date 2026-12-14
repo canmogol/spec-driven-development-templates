@@ -4,11 +4,11 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (backend) | Settings and their limits, the greeting rule | `backend/internal/*/*_test.go` | CI `backend`, every PR |
-| HTTP (backend) | `GET /health` and `GET /api/hello` through a real server (`httptest`) | `backend/internal/api/api_test.go` | CI `backend`, every PR |
+| Unit (backend) | Settings and their limits (unset is the default, set and empty is refused), the greeting rule | `backend/internal/*/*_test.go` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through a real server (`httptest`); every answer JSON: 405 with `Allow` for another method, 404 for an unknown or unclean path (`/api//hello`) | `backend/internal/api/api_test.go` | CI `backend`, every PR |
 | Fuzz seeds (backend) | `FuzzGreeting`'s seeds and `testdata/fuzz/` findings, replayed by `go test` | `backend/internal/api/` | CI `backend`, every PR |
 | Fuzzing (backend) | Every `FuzzXxx` for 3 minutes | `.github/workflows/backend-nightly.yml` | Nightly |
-| Architecture (backend) | `os/exec`, `os.Getenv` and outbound `net/http` or `net.Dial` only in their own packages | `backend/internal/archtest/` | CI `backend`, every PR |
+| Architecture (backend) | `os/exec`, `os.Getenv` and outbound `net/http` or `net.Dial` only in their own packages; layering bans (`internal/config` imports no `net/http`); a test per rule kind that proves it fires | `backend/internal/archtest/` | CI `backend`, every PR |
 
 ## Checks
 
@@ -29,4 +29,4 @@
 | Not done | Why | Instead |
 | --- | --- | --- |
 | Mutation testing (backend) | No maintained Go mutation tool to pin yet | Fuzzing and the HTTP tests |
-| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |
+| OpenAPI file and generated clients (backend) | The sample has two endpoints; add `contract/openapi.yaml` with the first real one and generate the frontend's and CLI's clients from it | HTTP tests on the responses; with a frontend or CLI part, `contract/examples/` replayed against the running backend in CI `contract` |

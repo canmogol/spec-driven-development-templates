@@ -53,16 +53,55 @@ func TestHelloRefusesBadNames(t *testing.T) {
 	}
 }
 
-func TestOtherMethodsAndPaths(t *testing.T) {
+// do sends one request and returns the status, the Allow header and the JSON body; every answer must be JSON.
+func do(t *testing.T, method, path string) (int, string, map[string]string) {
+	t.Helper()
 	server := httptest.NewServer(New(5))
 	defer server.Close()
-	res, err := server.Client().Post(server.URL+"/health", "text/plain", strings.NewReader(""))
+	req, err := http.NewRequest(method, server.URL+path, strings.NewReader(""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = res.Body.Close()
-	if res.StatusCode != http.StatusMethodNotAllowed {
-		t.Fatalf("POST /health: %d", res.StatusCode)
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if got := res.Header.Get("Content-Type"); got != "application/json" {
+		t.Fatalf("%s %s: Content-Type %q", method, path, got)
+	}
+	var body map[string]string
+	if method != http.MethodHead {
+		if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+	}
+	return res.StatusCode, res.Header.Get("Allow"), body
+}
+
+func TestAMethodARouteDoesNotTakeIs405WithAllow(t *testing.T) {
+	for _, path := range []string{"/health", "/api/hello"} {
+		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodHead} {
+			status, allow, body := do(t, method, path)
+			if status != http.StatusMethodNotAllowed || allow != "GET" {
+				t.Errorf("%s %s: %d, Allow %q", method, path, status, allow)
+			}
+			if method != http.MethodHead && body["error"] != "This path takes only GET." {
+				t.Errorf("%s %s: %v", method, path, body)
+			}
+		}
+	}
+}
+
+func TestUnknownAndUncleanPathsAre404InJSON(t *testing.T) {
+	for _, path := range []string{"/", "/nothing", "/api", "/api/", "/api/hello/", "/health/x", "/api//hello",
+		"/api/./hello", "/api/x/../hello", "//health"} {
+		status, _, body := do(t, http.MethodGet, path)
+		if status != http.StatusNotFound || body["error"] != "There is nothing at this path." {
+			t.Errorf("GET %s: %d %v", path, status, body)
+		}
 	}
 }
 

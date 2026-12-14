@@ -1,4 +1,6 @@
-// Package archtest holds the architecture test: each kind of side effect is reached from one package only.
+// Package archtest holds the architecture test, with two kinds of rule: a side effect is reached from one package only
+// (rules), and a package imports none of a list (bans: layering, such as "the store knows nothing of HTTP"). Each
+// kind has a test that proves it fires.
 package archtest
 
 import (
@@ -8,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,6 +30,19 @@ var rules = []rule{
 	{"net/http", set("Get", "Head", "Post", "PostForm", "NewRequest", "NewRequestWithContext", "Client",
 		"DefaultClient", "Transport", "DefaultTransport"), "internal/outbound", "outbound HTTP has one owner"},
 	{"net", set("Dial", "DialTimeout", "Dialer"), "internal/outbound", "outbound connections have one owner"},
+}
+
+// ban: files under in must not import any of these packages. Add one per layer: a store that imports no net/http,
+// handlers that import no database driver.
+type ban struct {
+	in      string
+	imports []string
+	why     string
+}
+
+var bans = []ban{
+	{"internal/config", []string{"net/http", "github.com/{{REPO}}/backend/internal/api"},
+		"the settings know nothing of HTTP, so every package can read them"},
 }
 
 func set(names ...string) map[string]bool {
@@ -77,6 +93,16 @@ func check(t *testing.T, path, rel string) []string {
 		t.Fatal(err)
 	}
 	var problems []string
+	for _, b := range bans {
+		if !strings.HasPrefix(rel, b.in+"/") {
+			continue
+		}
+		for _, imp := range file.Imports {
+			if p, _ := strconv.Unquote(imp.Path.Value); slices.Contains(b.imports, p) {
+				problems = append(problems, rel+": imports "+p+"; "+b.why)
+			}
+		}
+	}
 	for _, r := range rules {
 		if strings.HasPrefix(rel, r.owner+"/") {
 			continue
@@ -123,5 +149,19 @@ func TestTheRulesCatchAViolation(t *testing.T) {
 	}
 	if got := check(t, path, "internal/config/bad.go"); len(got) != 1 {
 		t.Fatalf("want only the os/exec problem in internal/config, got %v", got)
+	}
+}
+
+func TestTheBansCatchAViolation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.go")
+	if err := os.WriteFile(path, []byte("package config\n\nimport _ \"net/http\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := check(t, path, "internal/config/bad.go"); len(got) != 1 || !strings.Contains(got[0], "know nothing of HTTP") {
+		t.Fatalf("want the net/http ban in internal/config, got %v", got)
+	}
+	if got := check(t, path, "internal/api/bad.go"); len(got) != 0 {
+		t.Fatalf("internal/api may import net/http: %v", got)
 	}
 }

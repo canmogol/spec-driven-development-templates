@@ -22,26 +22,31 @@ type Config struct {
 	ReadTimeout time.Duration
 }
 
+// Lookup reads one setting: its value, and whether it is set at all (os.LookupEnv). Telling an unset setting from
+// an empty one lets a list setting be set to empty on purpose.
+type Lookup func(key string) (string, bool)
+
 // FromEnv reads the settings from the process environment.
 func FromEnv() (Config, error) {
-	return Load(os.Getenv)
+	return Load(os.LookupEnv)
 }
 
-// Load reads the settings through getenv, so tests can pass their own values.
-func Load(getenv func(string) string) (Config, error) {
-	host, err := address(getenv, "HOST", "127.0.0.1")
+// Load reads the settings through lookup, so tests can pass their own values. An unset setting takes its default; a
+// setting that is set but empty is refused, so HOST=$TYPO doesn't quietly mean the default.
+func Load(lookup Lookup) (Config, error) {
+	host, err := address(lookup, "HOST", "127.0.0.1")
 	if err != nil {
 		return Config{}, err
 	}
-	port, err := number(getenv, "PORT", 8080, 1, 65535)
+	port, err := number(lookup, "PORT", 8080, 1, 65535)
 	if err != nil {
 		return Config{}, err
 	}
-	maxName, err := number(getenv, "MAX_NAME_LENGTH", 64, 1, 1024)
+	maxName, err := number(lookup, "MAX_NAME_LENGTH", 64, 1, 1024)
 	if err != nil {
 		return Config{}, err
 	}
-	timeout, err := number(getenv, "READ_TIMEOUT_SECONDS", 10, 1, 300)
+	timeout, err := number(lookup, "READ_TIMEOUT_SECONDS", 10, 1, 300)
 	if err != nil {
 		return Config{}, err
 	}
@@ -52,10 +57,19 @@ func Load(getenv func(string) string) (Config, error) {
 	}, nil
 }
 
-func address(getenv func(string) string, key, fallback string) (string, error) {
-	raw := getenv(key)
-	if raw == "" {
-		return fallback, nil
+// value is a setting's raw text, or ok false when it is unset; set and empty is an error.
+func value(lookup Lookup, key string) (raw string, ok bool, err error) {
+	raw, ok = lookup(key)
+	if ok && raw == "" {
+		return "", false, fmt.Errorf("%s is set but empty: unset it for the default, or give a value", key)
+	}
+	return raw, ok, nil
+}
+
+func address(lookup Lookup, key, fallback string) (string, error) {
+	raw, ok, err := value(lookup, key)
+	if err != nil || !ok {
+		return fallback, err
 	}
 	ip, err := netip.ParseAddr(raw)
 	if err != nil || ip.Zone() != "" {
@@ -64,10 +78,10 @@ func address(getenv func(string) string, key, fallback string) (string, error) {
 	return ip.String(), nil
 }
 
-func number(getenv func(string) string, key string, fallback, lowest, highest int) (int, error) {
-	raw := getenv(key)
-	if raw == "" {
-		return fallback, nil
+func number(lookup Lookup, key string, fallback, lowest, highest int) (int, error) {
+	raw, ok, err := value(lookup, key)
+	if err != nil || !ok {
+		return fallback, err
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < lowest || n > highest {
