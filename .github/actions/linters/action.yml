@@ -1,0 +1,27 @@
+# shellcheck, actionlint and ruff as pinned releases, each checked against its SHA-256, on the PATH. The same versions
+# as common/.github/workflows/ci.yml.
+name: linters
+description: Install pinned shellcheck, actionlint and ruff
+runs:
+  using: composite
+  steps:
+    - name: Install the linters
+      shell: bash
+      env:
+        SHELLCHECK_VERSION: v0.12.0
+        SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        ACTIONLINT_VERSION: 1.7.12
+        ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        RUFF_VERSION: 0.17.6
+        RUFF_SHA256: 94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/lint/bin" && cd "$RUNNER_TEMP/lint"
+        curl -fsSLo sc.tar.xz "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+        curl -fsSLo al.tar.gz "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+        curl -fsSLo ruff.tar.gz "https://github.com/astral-sh/ruff/releases/download/$RUFF_VERSION/ruff-x86_64-unknown-linux-gnu.tar.gz"
+        printf '%s  %s\n' "$SHELLCHECK_SHA256" sc.tar.xz "$ACTIONLINT_SHA256" al.tar.gz "$RUFF_SHA256" ruff.tar.gz | sha256sum -c -
+        tar -xJf sc.tar.xz && mv "shellcheck-$SHELLCHECK_VERSION/shellcheck" bin/
+        tar -xzf al.tar.gz actionlint && mv actionlint bin/
+        tar -xzf ruff.tar.gz && mv ruff-x86_64-unknown-linux-gnu/ruff bin/
+        echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"

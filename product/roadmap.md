@@ -1,0 +1,35 @@
+# Spec-driven development templates — Roadmap
+
+Phases in build order. Each phase ends with a gate. Why each choice was made is in `decisions.md`.
+
+Last updated: 2026-12-14
+
+---
+
+## Phase 1 — Process core
+
+- [x] Inventory of a real project's rules, files, jobs and checks, sorted into common, type, stack and project-only (`docs/inventory.md`)
+- [x] This repository's own process: `AGENTS.md`, constitution, CONTRIBUTING, README
+- [x] `common/`: the spec flow, `product/` skeletons, spec template, testing index, threat model, PR template, Dependabot, CI, checks and guards, each script tested
+- [x] Layout for `backend/`, `frontend/` and `cli/` stacks, and `scripts/new-project.sh`
+- [x] CI that lints, tests and generates a project and checks it
+
+Spec: `../specs/001-process-core/`
+
+**Gate:** CI green; a project generated with every type passes its own checks.
+
+## Phase 2 — Stack templates
+
+- [ ] `backend/java`, `backend/go`, `backend/typescript`, `backend/rust`: build, tests, checks and CI job each
+- [ ] `frontend/react-vite`: build, tests, checks, browser check and CI job
+- [ ] `cli/java-graalvm`, `cli/go`, `cli/rust`: build, tests, checks, CI job and release workflow each
+- [ ] CI generates one project per stack and runs its build and tests
+
+**Gate:** every stack's generated project is green in CI on Linux.
+
+## Phase 3 — First real use
+
+- [ ] A To Do app with `backend/`, `frontend/` and `cli/` in one repository, generated from these templates
+- [ ] Lessons from it folded back into the templates
+
+**Gate:** the To Do app reaches its first release through the spec flow alone.

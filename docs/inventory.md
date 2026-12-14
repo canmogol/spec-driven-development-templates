@@ -1,0 +1,238 @@
+# Inventory
+
+Every rule, file, job and check of the source project (JHarness, a terminal coding agent shipped as one native binary,
+built with spec-driven development over 157 specs), sorted by where it belongs in these templates.
+
+| Bucket | Meaning | Goes to |
+| --- | --- | --- |
+| common | Every project | `common/` |
+| type | Every project with that part | `backend/`, `frontend/`, `cli/` READMEs, then each stack of the type |
+| stack | One language or toolchain | `TYPE/STACK/` |
+| JHarness-only | Doesn't transfer; the reason is given | — |
+
+Last updated: 2026-12-14
+
+## Totals
+
+| Bucket | Items |
+| --- | --- |
+| common | 86 |
+| type | 33 |
+| stack | 29 |
+| JHarness-only | 25 |
+| **All** | **173** |
+
+`scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
+
+## 1. Product docs (`product/`, root `plan.md`, `user-stories.md`)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| `constitution.md`: numbered articles, each with its source decisions | common | `common/product/constitution.md` |
+| Constitution version line with ratified and amended dates | common | Same |
+| Constitution check table copied into every plan | common | Same; read by `check_specs.py` |
+| Quality gates for every pull request | common | Same |
+| Article XI: spec before code; spikes thrown away or rewritten | common | Article I |
+| Article X: security rules tested; a security bug gets a regression test first | common | Article VI |
+| Article VII (part): secrets never reach logs or prompts | common | Article VI |
+| Article VIII: every action is an event with a host-stamped envelope | type: backend | Structured events with a server-stamped envelope |
+| Article IV: processes only through one runner with argv lists, never `sh -c` | type: backend | Also cli; an architecture test per stack |
+| Article V: all network traffic through one owner | type: backend | Outbound clients in one module, checked by an architecture test |
+| Article III: limit values configurable, never removable | type: backend | Limits from configuration, tests at each limit; Article VIII in common |
+| Article IX: every dependency builds under Native Image first | stack: java-graalvm | `cli/java-graalvm/` constitution article |
+| Article I: one process, one binary | JHarness-only | The product's architecture |
+| Article II: the host owns every side effect | JHarness-only | Agent isolate design |
+| Article III: agent code untrusted, sandbox policy | JHarness-only | GraalJS isolates |
+| Article VI: only strings and JSON cross the isolate boundary | JHarness-only | Isolate boundary |
+| Article VII (part): approvals and project trust | JHarness-only | Agent permission model |
+| `decisions.md`: index table with status values | common | `common/product/decisions.md` |
+| Decision sections: Decision, Why, Rejected, Source | common | Same |
+| "Amended by D-NNN" notes; never change a decision silently | common | Same; `common/AGENTS.md` step 4 |
+| Questions and answers table linking each answer to its decision | common | Same |
+| `Last updated:` line on every product doc | common | Every skeleton |
+| `roadmap.md`: phases with `- [ ]` items, a `Spec:` line and a **Gate:** | common | `common/product/roadmap.md` |
+| "Gate passed" notes with the evidence doc | common | Roadmap format; gate runs recorded in `docs/` |
+| `mission.md`: pitch, problem, who it's for, solution | common | `common/product/mission.md` |
+| `user-stories.md`: personas, epics, `US-n.n` rows with priority and phase | common | `common/product/user-stories.md` |
+| `tech-stack.md`: technologies, default limits, timeouts, platforms | common | Skeleton in common; contents per stack |
+| Root `plan.md`: architecture, modules, phases, testing approach, risks | common | `common/product/plan.md` |
+| Testing approach table (unit, property, replay, security, native, evals) | common | `common/docs/testing/README.md` |
+| `CHANGELOG.md` with a `last-commit` marker, one entry per spec | common | `common/CHANGELOG.md` |
+| `SECURITY.md`: private reporting, what happens next, scope | common | `common/SECURITY.md` |
+| Model providers, sandbox limits, egress rules, OS sandbox sections of the tech stack | JHarness-only | Agent product contents |
+
+## 2. Spec format (`specs/NNN-<slug>/`)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| One folder per feature, `NNN-<slug>`, branch of the same name | common | `common/AGENTS.md` step 1; `check_specs.py` |
+| `spec.md`: Status line, summary, roadmap items, stories, AC table, out of scope, dependencies, open questions | common | `common/specs/000-template/spec.md` |
+| Acceptance criteria `AC-NN`, each testable; "Tested first" for bug fixes | common | Template; constitution Article III |
+| "For the user to do by hand" section for steps outside the repo | common | `common/AGENTS.md` (spec contents) |
+| `plan.md`: approach, constitution check with Answer and Pass, design, checks, risks | common | `common/specs/000-template/plan.md` |
+| A failing constitution row is raised with the user, never written | common | `common/AGENTS.md` step 3; `check_specs.py` fails on `No` |
+| Checks list in the plan ending with "CI green" | common | Template |
+| `tasks.md`: `- [ ] T### [P] description (AC-xx)` in groups, each group leaves the build working | common | `common/specs/000-template/tasks.md` |
+| Traceability table: every AC has a task | common | Template; `check_specs.py` |
+| Spec questions asked in three rounds (spec, plan, tasks) before writing | common | `common/AGENTS.md` step 2 (written out, no plugin) |
+| One spec may cover a whole phase (`Spec:` line under the phase) | common | Roadmap format |
+| Spike folder and spike workflow for phase 0 measurements | JHarness-only | Its numbers (binary size, start-up) were product-specific; a spike is a spec like any other |
+
+## 3. Agent instructions and process (`CLAUDE.md`, `CONTRIBUTING.md`, merge rule)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| "The docs in this repo are the source of truth" | common | `common/AGENTS.md`, constitution Article II |
+| Read-first table of product docs | common | `common/AGENTS.md` |
+| Spec flow through a plugin (next feature, finish feature, changelog) | common | Written out in `common/AGENTS.md`, no plugin (D-003) |
+| Record a decision only after the user confirms | common | `common/AGENTS.md` step 4 |
+| Branches `NNN-<slug>`, PRs to the default branch, never commit or push to it | common | `common/AGENTS.md`; `guard.py` |
+| The agent may commit and push feature branches without asking each time | common | `common/AGENTS.md` (work on branches) |
+| Merge rule (D-186): merge with `--merge` when every check passes, tasks ticked, dependent PRs merged | common | `common/AGENTS.md` step 7; `common/product/decisions.md` D-002 |
+| D-192 amendment: every CI check counts, no report-only exception | common | Same |
+| D-215 amendment: `MERGEABLE` against current master is enough; merge master in only on a conflict | common | Same |
+| Merge exception for macOS jobs that got no runner (D-149) | JHarness-only | Scarce macOS runners; CI here is Linux only (D-005) |
+| Changelog in its own PR after each merge | common | `common/AGENTS.md` step 8 |
+| No `Co-Authored-By` or tool attribution in commits, PR titles and bodies | common | `guard.py`, hooks, CI step |
+| Short imperative subjects; `Finish NNN: <Title>` | common | `common/AGENTS.md` |
+| Check CI and conflicts before calling a PR ready | common | `common/AGENTS.md` (commits and pull requests) |
+| Post nothing outside the repo's own PRs; draft text for a person | common | `common/AGENTS.md` |
+| Writing style: tables, numbered steps, one idea per bullet | common | Every `AGENTS.md` |
+| CONTRIBUTING: before you start, how a change is made, small fixes need no spec | common | `common/CONTRIBUTING.md` |
+| CONTRIBUTING: what the build checks, as a table | common | `common/CONTRIBUTING.md`, `common/docs/testing/README.md` |
+| CONTRIBUTING: how to pin an action by hand | common | `common/CONTRIBUTING.md` |
+| "Each convention is a check" (conventions table with the check that enforces each) | common | Constitution Article IV |
+| A suppression is local, with a comment that says why | common | Constitution Article VIII |
+| Code rules: `api` facade, isolates, `ProcessRunner`, egress proxy | JHarness-only | Agent architecture |
+| Develop on the JVM; native builds in CI and before releases | stack: java-graalvm | `cli/java-graalvm/` |
+| Targets linux-amd64, linux-aarch64, macos-aarch64 | type: cli | Linux targets only for now (D-005) |
+| Cloud-session notes (blocked hosts, ask the user for logs) | JHarness-only | About one working environment |
+| Main session supervises one subagent per spec | JHarness-only | How one maintainer organizes sessions |
+| Test terminal and browser work on Linux and macOS machines | JHarness-only | Linux only for now; revisit with macOS CI |
+| The interactive prompt never blocks | JHarness-only | A TUI product rule |
+| Test tmux sessions get unique names and exact targets | type: cli | For interactive CLI checks |
+| Browser checks run on request and before releases, never in CI | type: frontend | Default for the browser check; open question |
+
+## 4. GitHub (`.github/`)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Lint job: shellcheck, actionlint (with shellcheck on `run:`), ruff | common | `common/.github/workflows/ci.yml` |
+| Linters downloaded as pinned releases and checked by SHA-256 | common | Same |
+| Every `uses:` pinned to a commit SHA with `# vX.Y.Z` | common | Same; `check_action_pins.py` |
+| `permissions: contents: read` at the top; more only per job | common | Same |
+| `concurrency` with `cancel-in-progress` per ref and event | common | Same |
+| `timeout-minutes` on every job | common | Same |
+| `paths-ignore` for Markdown-only changes | common | Changed: CI runs on docs too, because `check_specs.py` reads them |
+| `push` on the default branch only; feature branches run through their PR | common | Same |
+| Maven retry settings for 429s (`MAVEN_ARGS`) and a retrying resolve step | stack: java | `backend/java/` |
+| Reusable `build.yml` per target (`workflow_call` with target and runner) | type: cli | Per-target builds |
+| One job per native image plus an aggregate job named after the target | stack: java-graalvm | `cli/java-graalvm/` |
+| JVM test job with a coverage summary in the job summary | stack: java | `backend/java/` |
+| Smoke run of the built binary on every PR | type: cli | `cli/` |
+| Release scripts and a candidate archive checked on every PR | type: cli | `release-check.sh` |
+| `-Ob` native builds on PRs, fully optimized on master and releases | stack: java-graalvm | `cli/java-graalvm/` |
+| `ci-macos.yml`, macOS watchdog and rerun workflows | JHarness-only | Scarce macOS runners; Linux only (D-005) |
+| CodeQL `security-extended` on push, PR and weekly | stack: java | One CodeQL language per stack (go, javascript-typescript, rust too) |
+| Known-vulnerability scan on manifest changes and nightly, fails at CVSS 7 | stack: java | OWASP dependency-check here; govulncheck, npm audit, cargo-deny in the other stacks |
+| Nightly fuzzing per fuzz test | stack: java | Jazzer; Go and Rust fuzzers in their stacks |
+| Nightly mutation testing with a per-module threshold | stack: java | PIT; Stryker, cargo-mutants in their stacks |
+| Nightly SpotBugs with FindSecBugs as a report | stack: java | `backend/java/` |
+| Nightly native build with `--future-defaults=all` as a report | stack: java-graalvm | `cli/java-graalvm/` |
+| Release on tag: the tag matches the version, release notes file exists | type: cli | `release.yml` |
+| Release: checksums, install script, build provenance attestation, `gh release create --verify-tag` | type: cli | `release.yml` |
+| Release job permissions: `contents`, `id-token`, `attestations: write` only there | type: cli | `release.yml` |
+| Homebrew tap update | type: cli | Later, with macOS |
+| Composite `host-setup` action (ripgrep, bubblewrap, pnpm, Yarn, uv, Rust, tool cache modes) | JHarness-only | Tools the agent drives inside its sandbox |
+| Model helper, reviewer weights and case-set jobs | JHarness-only | The agent's local reviewer model |
+| Dependabot weekly for actions, minor and patch grouped | common | `common/.github/dependabot.yml` |
+| Dependabot covers composite actions' folders too | common | Add `/.github/actions/*` when a project has one |
+| Dependabot per ecosystem, majors in their own PR, coupled libraries grouped | stack: java | Maven here; gomod, npm, cargo in their stacks |
+| Dependabot ignores GraalVM Innovation releases (stay on the LTS line) | stack: java-graalvm | `cli/java-graalvm/` |
+| PR template | common | New: `common/.github/pull_request_template.md` (JHarness had none) |
+
+## 5. Scripts (`scripts/`)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| `action-pins.py` and its test cases | common | `common/scripts/check_action_pins.py` and test |
+| Maven pin check | common | Not in JHarness; `check_lockfiles.py` checks Maven version ranges and lockfiles of other stacks |
+| `ruff.toml` | common | `common/ruff.toml` |
+| `api-reference.sh` and `sync-guide.py`: generated docs kept equal to their source by a test | common | Pattern: a test fails when generated docs drift; the API reference in `backend/` |
+| `coverage-summary.py` (JaCoCo to Markdown) | stack: java | `backend/java/` |
+| `dependency-check-summary.py` | stack: java | `backend/java/` |
+| `mutation-summary.py` (PIT) | stack: java | `backend/java/` |
+| `spotbugs-summary.py` | stack: java | `backend/java/` |
+| `set-version.sh`: the version lives only in the pom | stack: java | One version source per stack |
+| `maven-resolve.sh`: read the build once, retrying 429s | stack: java | `backend/java/` |
+| `install.sh`: install a release after checking its SHA-256 | type: cli | `cli/` |
+| `package.sh`: release archive with LICENSE and README | type: cli | `cli/` |
+| `release-candidate.sh`: a release laid out locally from a CI run | type: cli | `cli/` |
+| `release-check.sh`: install from `file://` with a good and a tampered checksum | type: cli | `cli/` |
+| `release-version.sh`: tag matches the version, not a snapshot, notes exist | type: cli | `cli/` |
+| `homebrew-formula.sh` | type: cli | Later, with macOS |
+| `tui-pty-check.py`: drive the binary through a pseudo-terminal with recorded input | type: cli | Interactive CLIs |
+| `tui-tmux-check.py`: manual check at several terminal sizes | type: cli | Manual check |
+| `viewer-check.mjs`: manual browser check of the web view | type: frontend | Browser check |
+| `p3-gate.sh`: a phase gate as a script that prints one line per check | common | Pattern: gates are scripts or recorded runs |
+| `eval.py`: agent evals on real repo tasks | JHarness-only | Scores a coding agent |
+| `helper-cases.py`, `helper-case-sets.sh` | JHarness-only | The local reviewer model |
+| `macos-watchdog.sh`, `macos-rerun.sh`, `macos-watchdog-check.sh` | JHarness-only | macOS runner shortage |
+| `runner-memory.sh` | JHarness-only | Native builds on macOS runners |
+
+## 6. Docs (`docs/`)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| A testing index: every test and check, where it runs, what it fails on | common | `common/docs/testing/README.md` (JHarness planned one, spec 162) |
+| "Not done and why" for tests and checks not written | common | Same |
+| `manual-checks.md`: checks that need a person, when to run them, a results table | common | Section of `common/docs/testing/README.md` |
+| Manual browser checks at several widths, by browser | type: frontend | `frontend/` |
+| Manual terminal checks at several sizes | type: cli | `cli/` |
+| `security-suites.md`: a catalogue of attack cases, each asserting containment | common | Pattern: `common/docs/threat-model.md` threats with their tests |
+| Canary secrets (fake home, `.env`) checked absent from every output after each case | type: backend | Also cli: leak tests with canaries |
+| "Not covered" section of the security suites | common | Threat model, Out of scope |
+| A threat model document | common | New: `common/docs/threat-model.md` (JHarness spread it over SECURITY.md and the suites) |
+| Prompt injection, malicious repository, sandbox escape and runaway-code suites | JHarness-only | Attacks on a coding agent |
+| `release-test.md`: a separate tester on clean machines before each release | type: cli | `cli/` |
+| `releasing.md`: once, each release, files, checking a download | type: cli | `cli/` |
+| `docs/releases/vX.Y.Z.md` release notes, required by the release workflow | type: cli | `cli/` |
+| `p0-results.md`, `p1-gate.md`, `p2-gate.md`, `p3-gate.md`: gate runs recorded | common | Roadmap gates point to a recorded run |
+| `api.md` generated from the API definition | type: backend | OpenAPI reference |
+| `user-guide.md` | common | Each project writes its own; not a skeleton yet |
+| `evals.md`, `extensions.md`, `local-reviewer.md`, `model-helper-spike.md` | JHarness-only | Agent features |
+
+## 7. Build and test checks (CONTRIBUTING "What the build checks", D-135, D-136)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| `javac -Xlint:all`, warnings are errors | stack: java | `backend/java/` |
+| Error Prone | stack: java | `backend/java/` |
+| Checkstyle in `validate` | stack: java | `backend/java/` |
+| `ArchitectureTest`: clients, sockets, processes only in their owning files | type: backend | One per stack: ArchUnit-style test, Go package test, lint rule, clippy |
+| Environment read through one class, never `System.getenv` | stack: java | `backend/java/`; same rule per stack |
+| Every thread named | stack: java | `backend/java/` |
+| `Locale.ROOT` for identifier case changes | stack: java | `backend/java/` |
+| Tests wait with `Await.until`; a real sleep says why on its line | common | Constitution Article III; the helper per stack |
+| Property tests on seeded generated inputs; seed printed on failure | common | Constitution Article III; a library per stack |
+| Fuzz seeds replayed in every test run; a finding becomes a seed file | type: backend | Also cli; Jazzer, Go fuzz, cargo-fuzz |
+| Mutation testing fails below a module threshold | type: backend | Nightly; tool per stack |
+| Coverage as a report, never a gate | common | Constitution Article IV (reports aren't gates) |
+| A trial for a report-only tool, then a gate-or-drop decision (SonarCloud, D-139, D-192) | common | Constitution Article IV; record the decision |
+| Keep test libraries that print instructions into build output out (D-193) | stack: java | `backend/java/` |
+| Dependency-check suppressions with notes and an end date at most 90 days ahead | stack: java | Constitution Article VIII; the file per stack |
+| JVM and native runs of the same security suites | stack: java-graalvm | `cli/java-graalvm/` |
+| Replay tests of the full loop against recorded model replies | JHarness-only | Model replies |
+| `p-spec` plugin enabled in project settings | JHarness-only | Replaced by the written-out flow (D-003) |
+
+## 8. Guards (project settings and the maintainer's hooks outside the repo)
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Project settings deny `git push` to master or main and force pushes | common | `common/scripts/agent-settings.json` |
+| Project settings allow `git add`, `commit`, `push`, `switch`, `gh pr create` | common | `common/AGENTS.md` lets agents push branches; allow lists stay per user |
+| Pre-tool hook refusing commits and pushes to the default branch | common | `guard.py agent-hook`, `.githooks/pre-commit`, `.githooks/pre-push` |
+| Pre-tool hook refusing attribution lines | common | `guard.py`, `.githooks/commit-msg`, CI `attribution` step |
+| Empty attribution in the agent settings | common | `common/scripts/agent-settings.json` |
+| Hook refusing writes into a local output folder of one machine | JHarness-only | One machine's layout |
+| Hook refusing actions online in the user's name | common | A rule in `common/AGENTS.md`; no hook yet (Not done: needs per-tool knowledge) |
