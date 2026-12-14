@@ -8,7 +8,7 @@
 | No attribution lines in commit messages and PRs | `commit-msg`, `pre-push`, `agent-hook`, CI |
 | Every manifest has its lockfile and fixed versions | `pre-commit` git hook (through check_lockfiles.py), CI |
 | Git hooks stay on (`core.hooksPath` stays `.githooks`) | `agent-hook` |
-| Branch protection is a developer's job: no `protect_branch.py` (but `--dry-run`), no `gh api` change to `protection` or `rulesets` | `agent-hook` |
+| Branch protection is set by a developer: no `protect_branch.py` (but `--dry-run`) | `agent-hook` |
 | No `gh pr merge` when `AGENTS.md` says `merge: person` | `agent-hook` |
 
 Protected branches: `$GUARD_PROTECTED` (space-separated), else `git config --get-all guard.protected`, else main
