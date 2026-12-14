@@ -1,22 +1,43 @@
-# Backend: TypeScript on Node
+# {{PROJECT_NAME}} — Backend (TypeScript, Hono)
 
-Status: phase 2. This folder holds only this README; `new-project.sh` writes a stub `backend/README.md`.
+An HTTP API on [Hono](https://hono.dev) with web-standard APIs only, served on Node by `@hono/node-server`. The app
+itself (`src/app.ts`) uses no Node module, so the same code can run on Cloudflare Workers or AWS Lambda@Edge with an
+entry file of their own.
 
-## Will contain
+## Layout
 
-| Item | From the inventory |
+| Path | What it is |
 | --- | --- |
-| Node LTS pinned in `.nvmrc` and `engines`; `package-lock.json` committed; `npm ci --ignore-scripts` in CI | stack: typescript |
-| `tsc --noEmit` in strict mode; ESLint with type-aware rules | stack: typescript (build checks) |
-| Vitest unit and integration tests; fast-check property tests | stack: typescript |
-| A lint rule or test: `fetch`/`http` clients, `child_process` and `process.env` only in their own modules | stack: typescript (code conventions) |
-| `npm audit --audit-level=high` (or osv-scanner) on lockfile changes and nightly | stack: typescript |
-| Stryker mutation testing nightly | stack: typescript |
-| CodeQL `javascript-typescript` | stack: typescript |
-| Dependabot `npm`, grouped | stack: typescript |
+| `src/app.ts` | The routes: `GET /health`, `GET /api/hello?name=X` |
+| `src/config.ts` | Settings and their limits, read from whatever environment object the runtime offers |
+| `src/node.ts` | The Node entry: the one file that uses `process` and the Node server |
+| `test/` | Vitest tests, fast-check property tests |
+| `check.sh` | Every check CI runs on a pull request |
 
-## TODO (phase 2)
+## Run and check
 
-1. Pick the HTTP framework (none chosen yet).
-2. A sample endpoint with its OpenAPI contract, contract test and integration test.
-3. The `backend` CI job with the npm cache.
+Needs the Node version in `.nvmrc`.
+
+```sh
+backend/check.sh                        # npm ci, Prettier, ESLint, tsc, Vitest, build
+npm --prefix backend run build && node backend/dist/node.js   # serves on :8080
+curl -s 'localhost:8080/api/hello?name=Ada'
+npm --prefix backend audit --audit-level=high
+npm --prefix backend run mutation       # Stryker, as the nightly job runs it
+```
+
+## Settings
+
+| Variable | Default | Range |
+| --- | --- | --- |
+| `PORT` | 8080 | 1–65535 |
+| `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
+
+## Rules ESLint enforces
+
+| Only in | What |
+| --- | --- |
+| `src/node.ts` | Node modules (`node:*`, `fs`, `http`, ...), Node globals (`process`, `Buffer`, ...), `@hono/node-server` |
+| `src/outbound/` | `fetch`: outbound HTTP has one owner |
+
+`.npmrc` saves exact versions and skips install scripts; `package-lock.json` pins the rest.

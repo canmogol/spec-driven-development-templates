@@ -1,0 +1,2 @@
+# cargo-mutants (nightly): main only wires the server together; the tests drive the router instead.
+exclude_globs = ["src/main.rs"]

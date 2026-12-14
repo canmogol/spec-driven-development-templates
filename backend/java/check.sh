@@ -1,0 +1,8 @@
+#!/bin/sh
+# The backend's checks, as CI runs them on every pull request: ./mvnw verify, which runs the enforcer (pinned plugins,
+# Maven and Java versions), Spotless (google-java-format), javac with -Xlint:all -Werror and Error Prone, and the
+# tests, the ArchUnit architecture test included. The Maven wrapper checks Maven's SHA-256 before it runs.
+# Run it from anywhere: backend/check.sh
+set -eu
+cd "$(dirname "$0")"
+./mvnw --batch-mode verify

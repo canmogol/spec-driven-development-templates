@@ -1,0 +1,25 @@
+# cargo-deny: known vulnerabilities and unmaintained crates (RustSec), licenses, duplicate or banned crates, and
+# where crates come from. CI runs `cargo deny check` nightly and when Cargo.toml or Cargo.lock change.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every RustSec advisory fails, yanked crates too. An exception goes in `ignore` with a comment and an end date.
+yanked = "deny"
+ignore = []
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
+confidence-threshold = 0.9
+# This crate is not published (publish = false), so it needs no license field.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

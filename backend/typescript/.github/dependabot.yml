@@ -1,0 +1,16 @@
+# Merged into the project's .github/dependabot.yml by new-project.sh: the entries under updates: are appended.
+version: 2
+updates:
+  # The backend's npm packages: minor and patch together, majors alone. TypeScript stays below 6.1 until
+  # typescript-eslint supports a newer one (its peer range); drop the ignore when it does.
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]

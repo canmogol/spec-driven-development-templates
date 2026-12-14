@@ -1,0 +1,33 @@
+# Rows the generator adds to the project's docs/testing/README.md
+
+## Tests
+
+| Layer | What | Where | Runs |
+| --- | --- | --- | --- |
+| Backend unit | The greeting rule, the settings and their limits (JUnit 5, AssertJ) | `backend/src/test/java/` | CI `backend`, every PR |
+| Backend property | The greeting rule on 2,000 seeded random strings; the seed is in the failure message (`-Dproperty.seed=N` replays it) | `backend/src/test/java/app/backend/api/GreetingTest.java` | CI `backend`, every PR |
+| Backend HTTP | `GET /health` and `GET /api/hello` through the real server on a random port | `backend/src/test/java/app/backend/api/HelloControllerTest.java` | CI `backend`, every PR |
+| Backend architecture | ArchUnit: `System.getenv`, `ProcessBuilder` and outbound clients only in their own packages | `backend/src/test/java/app/backend/ArchitectureTest.java` | CI `backend`, every PR |
+| Backend mutation | PIT on `app.backend.api` and `app.backend.config`; fails below `mutationThreshold` (70) | `backend/pom.xml`, profile `mutation` | Nightly |
+
+## Checks
+
+| Check | Where | Fails on |
+| --- | --- | --- |
+| Maven wrapper SHA-256 (`distributionSha256Sum`) | CI `backend` (`backend/check.sh`) | A Maven download that differs from the pinned sum |
+| `--strict-checksums` (`backend/.mvn/maven.config`) | CI `backend` | An artifact whose checksum differs from the repository's |
+| Maven Enforcer | CI `backend` | A plugin without a pinned version, an older Maven or Java |
+| Spotless, google-java-format | CI `backend` | A file not in the format (`./mvnw spotless:apply` fixes it) |
+| `javac -Xlint:all -Werror` | CI `backend` | Any compiler warning |
+| Error Prone (every finding as a warning, so `-Werror` fails on it) | CI `backend` | Its findings |
+| osv-scanner on the CycloneDX dependency list | CI `backend vulnerabilities`: nightly and when `pom.xml` changes | A known vulnerability in any dependency, test scope included |
+| CodeQL `java-kotlin`, `security-extended` | CI `backend codeql`: PRs touching `backend/`, pushes, weekly | Its alerts (code scanning) |
+
+## Not done and why
+
+| Not done | Why | Instead |
+| --- | --- | --- |
+| Backend fuzzing (Jazzer) | Another agent and plugin for a two-endpoint sample | The seeded property test |
+| Backend coverage report (JaCoCo) | Kept the build small; add it with the first real module | PIT nightly |
+| OWASP dependency-check | Needs an NVD API key and a long first download | osv-scanner nightly |
+| Backend OpenAPI contract test | The sample has two endpoints; add the contract with the first real one | HTTP tests on the responses |

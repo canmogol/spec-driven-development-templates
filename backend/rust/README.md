@@ -1,21 +1,44 @@
-# Backend: Rust
+# {{PROJECT_NAME}} — Backend (Rust, axum)
 
-Status: phase 2. This folder holds only this README; `new-project.sh` writes a stub `backend/README.md`.
+An HTTP API on [axum](https://github.com/tokio-rs/axum) and tokio.
 
-## Will contain
+## Layout
 
-| Item | From the inventory |
+| Path | What it is |
 | --- | --- |
-| A Cargo project with `Cargo.lock` committed and `rust-toolchain.toml` pinning the toolchain; builds with `--locked` | stack: rust |
-| `cargo fmt --check`, `cargo clippy -- -D warnings` | stack: rust (build checks) |
-| `cargo test`; proptest property tests; cargo-fuzz targets nightly | stack: rust |
-| cargo-deny (advisories, licenses, sources) on lockfile changes and nightly | stack: rust |
-| cargo-mutants nightly | stack: rust |
-| CodeQL `rust` | stack: rust |
-| Dependabot `cargo` | stack: rust |
+| `src/lib.rs` | The router: `GET /health`, `GET /api/hello?name=X` |
+| `src/config.rs` | Settings and their limits; the one module that reads the environment |
+| `src/main.rs` | Binds the port, serves, stops cleanly on Ctrl-C or SIGTERM |
+| `tests/http.rs` | The API through the router and through a real socket |
+| `clippy.toml` | The architecture rules (`disallowed-methods`) |
+| `deny.toml` | cargo-deny: advisories, licenses, bans, sources |
+| `check.sh` | Every check CI runs on a pull request |
 
-## TODO (phase 2)
+## Run and check
 
-1. Pick the HTTP framework (none chosen yet).
-2. A sample endpoint with its OpenAPI contract, contract test and integration test.
-3. The `backend` CI job with the cargo cache.
+`rust-toolchain.toml` names the Rust release; rustup installs it on first use.
+
+```sh
+backend/check.sh                          # cargo fmt --check, clippy -D warnings, test, build
+cargo run --manifest-path backend/Cargo.toml   # serves on :8080
+curl -s 'localhost:8080/api/hello?name=Ada'
+(cd backend && cargo deny check)          # as the nightly job runs it
+(cd backend && cargo mutants)             # mutation testing, as the nightly job runs it
+```
+
+## Settings
+
+| Variable | Default | Range |
+| --- | --- | --- |
+| `PORT` | 8080 | 1–65535 |
+| `MAX_NAME_LENGTH` | 64 | 1–1024 characters |
+
+## Rules clippy enforces
+
+| Only in | What |
+| --- | --- |
+| `src/config.rs` | `std::env::var`, `var_os`, `vars` |
+| One process module (none yet) | `std::process::Command::new` |
+| One outbound module (none yet) | `TcpStream::connect` |
+
+The owner allows its use with `#[allow(clippy::disallowed_methods)]` and a comment that says why.

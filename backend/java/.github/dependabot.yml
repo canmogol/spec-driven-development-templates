@@ -1,0 +1,13 @@
+# Merged into the project's .github/dependabot.yml by new-project.sh: the entries under updates: are appended.
+version: 2
+updates:
+  # The backend's Maven dependencies and plugins: minor and patch together, majors alone; the Spring Boot parent
+  # moves the versions it manages.
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-maven:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
