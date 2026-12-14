@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Checks a project made by new-project.sh: every common file is there, every placeholder is filled, the git hooks are
 executable, CLAUDE.md is the one pointer line, and each chosen part has its folder, its stack's files and its
-workflows.
+workflows. Fill-in placeholders (`<Capitalised text>`) may stay only where the project fills them in: none in a
+part's Markdown files, and no placeholder row in a table that a part's testing.md, threat-model.md or tech-stack.md
+added rows to.
 
 Usage: python3 -I scripts/check_generated.py TARGET [--part TYPE/STACK]...
 """
@@ -12,7 +14,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {"__pycache__", ".ruff_cache", ".pytest_cache", "node_modules", "dist", "target", "test-results",
         "playwright-report", "coverage"}
-STACK_ONLY = {".github", "testing.md"}
+FRAGMENTS = {"testing.md": os.path.join("docs", "testing", "README.md"),
+             "threat-model.md": os.path.join("docs", "threat-model.md"),
+             "tech-stack.md": os.path.join("product", "tech-stack.md")}
+STACK_ONLY = {".github", *FRAGMENTS}
+FILL_IN = re.compile(r"<[A-Z][^<>\n]*>")
+CELL = re.compile(r"<[^<>`|]+>")
+CODE = re.compile(r"`[^`\n]*`|<!--.*?-->")
 SHARED = "_shared"
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 POINTER = "Read and follow AGENTS.md.\n"
@@ -52,6 +60,63 @@ def stack_files(part):
         yield from stack_files(f"{kind}/{SHARED}")
 
 
+def fill_ins(text):
+    """The `<Capitalised>` placeholders of a Markdown text, outside code and comments."""
+    found, fenced = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced:
+            found += FILL_IN.findall(CODE.sub("", line))
+    return found
+
+
+def is_placeholder_row(row):
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    return bool(CELL.fullmatch(cells[0])) or (len(cells) > 1 and all(CELL.fullmatch(c) for c in cells[1:]))
+
+
+def headings_with_rows(path):
+    """The `## ` headings of a fragment that have table rows under them."""
+    headings, heading, header_seen = [], None, False
+    with open(path, encoding="utf-8") as f:
+        for row in f.read().splitlines():
+            if row.startswith("## "):
+                heading, header_seen = row, False
+            elif heading and row.startswith("|") and not set(row) <= set("|-: "):
+                if header_seen and heading not in headings:
+                    headings.append(heading)
+                header_seen = True
+    return headings
+
+
+def leftover_rows(target, part):
+    """Placeholder rows left in the tables that the part's fragments (and its type's _shared ones) add rows to."""
+    kind, found = part.split("/")[0], []
+    folders = [part] + ([f"{kind}/{SHARED}"] if os.path.isdir(os.path.join(ROOT, kind, SHARED)) else [])
+    for folder in folders:
+        for fragment, dest in FRAGMENTS.items():
+            src = os.path.join(ROOT, folder, fragment)
+            path = os.path.join(target, dest)
+            if not os.path.isfile(src) or not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            for heading in headings_with_rows(src):
+                if heading not in lines:
+                    continue
+                i = lines.index(heading) + 1
+                while i < len(lines) and not lines[i].startswith(("|", "## ")):
+                    i += 1
+                rows = []
+                while i < len(lines) and lines[i].startswith("|"):
+                    rows.append(lines[i])
+                    i += 1
+                found += [f"{dest}: placeholder row under {heading!r}, which --part {part} fills: {row}"
+                          for row in rows[2:] if is_placeholder_row(row)]
+    return found
+
+
 def problems(target, parts):
     found = []
     for rel in sorted(common_files()):
@@ -82,8 +147,13 @@ def problems(target, parts):
         if not os.path.isfile(os.path.join(target, kind, "README.md")):
             found.append(f"{kind}/README.md: missing for --part {part}")
         for rel in sorted(stack_files(part)):
-            if not os.path.isfile(os.path.join(target, rel)):
+            path = os.path.join(target, rel)
+            if not os.path.isfile(path):
                 found.append(f"{rel}: missing for --part {part}")
+            elif rel.endswith(".md"):
+                with open(path, encoding="utf-8") as f:
+                    found += [f"{rel}: placeholder {p} left by --part {part}" for p in fill_ins(f.read())]
+        found += sorted(set(leftover_rows(target, part)))
     return found
 
 

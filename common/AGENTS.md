@@ -42,6 +42,8 @@ No production code without a spec (constitution Article I). Every feature goes t
 1. Start from an up-to-date default branch: `git switch {{DEFAULT_BRANCH}} && git pull --ff-only`. Stop if the tree
    is dirty.
 2. If a spec in `specs/` has a status other than `Done`, resume it instead: switch to its branch (the folder name).
+   A spec drafted ahead and merged to `{{DEFAULT_BRANCH}}` as `Draft` has no branch any more: create it from the
+   up-to-date default branch, `git switch -c NNN-<slug>`.
 3. Pick the roadmap items: the lowest phase in `product/roadmap.md` with unticked items. If that phase is just
    starting, its previous phase's **Gate** must have passed; ask the user.
 4. Number: one more than the highest `specs/NNN-*` folder, three digits. Slug: lower case, words joined by `-`, at most
@@ -60,12 +62,16 @@ Ask the user, with concrete options drawn from the roadmap, stories, decisions a
 
 Don't invent requirements the user didn't confirm: put them under `## Open questions` in `spec.md`.
 
+A spec can be reviewed after the spec round alone: with `Status: Draft`, `scripts/check_specs.py` needs only
+`spec.md` (its `Status:` line and acceptance criteria). From `In progress` on, `plan.md` and `tasks.md` must be there
+and pass every check; several specs can be drafted ahead this way, each in its own folder.
+
 ### 3. Write the three files
 
 | File | Holds |
 | --- | --- |
 | `spec.md` | `Status:` line, summary, the roadmap items covered, user stories, acceptance criteria `AC-01`, `AC-02`, … (each one testable), out of scope, dependencies, open questions |
-| `plan.md` | Approach, the **constitution check** (every article answered; Pass is `Yes`, `—` or `Exception (<reason>)`), design, checks to run, risks |
+| `plan.md` | Approach, the **constitution check** (every article answered; Pass is `Yes`, `—` or `Exception (<reason>)`, and `scripts/check_specs.py` refuses `Pending`, `TBD` or an empty cell past Draft), design, checks to run, risks |
 | `tasks.md` | Groups of `- [ ] T001 [P] description (AC-01)` lines and a Traceability table: every AC has a task, every task names an AC |
 
 If a constitution row would be `No`, raise it with the user; don't write a failing plan. `scripts/check_specs.py`
@@ -112,7 +118,9 @@ never bypass a failing check, never merge by pushing to `{{DEFAULT_BRANCH}}`. Sa
 ### 8. Changelog
 
 After a merge, `CHANGELOG.md` gets an entry for the spec (date, number, title, what changed for users, decisions) in a
-pull request of its own, and its `<!-- last-commit: SHA -->` line moves to the merged commit.
+pull request of its own, and its `<!-- last-commit: SHA -->` line moves to the merged commit. The project's first
+spec (the setup) is the exception: its own pull request carries its entry, and `last-commit` stays `none` until the
+next changelog pull request moves it.
 
 ### Changes without a spec
 
@@ -131,13 +139,15 @@ branch, a pull request and green CI.
 | Every AC traced to a task; every constitution article answered | The CI `specs` step |
 | Every name in `.github/required-checks` is a pull-request job | The CI `required checks` step |
 | `merge: person` means no `gh pr merge` by an agent | The agent hook |
-| Branch protection is set by a developer, never an agent | The agent hook refuses `scripts/protect_branch.py` (but `--dry-run`) and `gh api` changes to branch protection |
+| Branch protection is set by a developer, never an agent | The agent hook refuses `scripts/protect_branch.py` (but `--dry-run` and the read-only `--verify`) and `gh api` changes to branch protection |
 
 Turn the guards on once per clone:
 
 1. `git config core.hooksPath .githooks`
-2. For a coding agent with pre-tool hooks: merge `scripts/agent-settings.json` into the agent's project settings
-   file. It runs `scripts/guard.py agent-hook` before every shell command and blocks (exit 2) what the rules forbid.
+2. For a coding agent with pre-tool hooks: a developer copies `scripts/agent-settings.json` into the agent's own
+   project settings, outside what is committed (the file is in one tool's settings format; the repository keeps it
+   only as the source). It runs `scripts/guard.py agent-hook` before every shell command and blocks (exit 2) what
+   the rules forbid. An agent never edits its own settings, so it can't tick this step; the developer says so.
 
 A refusal from a guard means change the action, not the guard. A guard rule changes only through a decision.
 
@@ -151,7 +161,9 @@ python3 -I scripts/protect_branch.py
 ```
 
 It requires a pull request and every check in `.github/required-checks` on `{{DEFAULT_BRANCH}}`, and refuses force
-pushes and deleting the branch. A part that adds a required job adds its name to that file.
+pushes and deleting the branch. A part that adds a required job adds its name to that file. Anyone, an agent too, can
+check it without changing anything: `python3 -I scripts/protect_branch.py --verify` exits 1 and names what is
+missing.
 
 ## Commits and pull requests
 

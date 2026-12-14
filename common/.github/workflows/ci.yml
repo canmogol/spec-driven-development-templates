@@ -80,6 +80,10 @@ jobs:
       - name: required checks
         run: python3 -I scripts/check_required_checks.py .
 
+      # Warnings until Phase 0 of product/roadmap.md is ticked, errors after.
+      - name: placeholders
+        run: python3 -I scripts/check_placeholders.py .
+
       # Dependabot's bodies quote upstream release notes, which the project doesn't write.
       - name: attribution
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'

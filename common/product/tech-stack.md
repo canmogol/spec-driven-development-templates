@@ -20,6 +20,15 @@ Last updated: {{DATE}}
 | actionlint | Workflows | 1.7.12 |
 | ruff | Python scripts | 0.17.6 |
 
+## Tools of the parts
+
+Each part's language, framework and checks; the versions live in the files named, which Dependabot and the nightly
+`toolchains` workflow keep current.
+
+| Part | Tool | Use | Version in |
+| --- | --- | --- | --- |
+| <Part> | <Language, framework or check> | <What it does here> | <File that pins it> |
+
 ## Limits
 
 | Limit | Default | Where it is set |

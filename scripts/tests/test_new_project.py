@@ -57,10 +57,16 @@ class NewProjectTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         readme = read(os.path.join(self.target, "README.md"))
         self.assertIn("# To Do\n\nA to-do list with a web app, a server and a CLI.", readme)
-        self.assertIn("| `backend/` | Backend: java |", readme)
-        self.assertIn("| `cli/` | CLI: go |", readme)
+        self.assertIn("| `backend/` | Backend: Java, Spring Boot |", readme)
+        self.assertIn("| `cli/` | CLI: Go, cobra |", readme)
         stack = read(os.path.join(self.target, "product/tech-stack.md"))
-        self.assertIn("| Frontend | react-vite | `frontend/` |", stack)
+        self.assertIn("| Frontend | TypeScript, React, Vite (`frontend/react-vite`) | `frontend/` |", stack)
+        self.assertIn("| Backend | Java, Spring Boot | Server | `backend/pom.xml` |", stack)
+        self.assertNotIn("| <Part> |", stack)
+        self.assertNotIn("<Request size", stack)
+        contributing = read(os.path.join(self.target, "CONTRIBUTING.md"))
+        self.assertIn("| `backend/` | `backend/check.sh` |\n| `frontend/` | `frontend/check.sh` |\n"
+                      "| `cli/` | `cli/check.sh` |", contributing)
         roadmap = read(os.path.join(self.target, "product/roadmap.md"))
         self.assertIn("backend/java, frontend/react-vite, cli/go", roadmap)
         self.assertIn('branches: ["master"]', read(os.path.join(self.target, ".github/workflows/ci.yml")))
@@ -273,7 +279,9 @@ class CliStacksTest(unittest.TestCase):
                 for script in ("install.sh", "smoke.sh", "release-check.sh", "build.sh", "check.sh"):
                     self.assertTrue(os.access(os.path.join(target, "cli/scripts", script), os.X_OK), script)
                 self.assertIn("### Exit codes", read(os.path.join(target, "cli/README.md")))
-                self.assertIn('name="demo-cli"', read(os.path.join(target, "cli/scripts/install.sh")))
+                self.assertIn('name="democli"', read(os.path.join(target, "cli/scripts/install.sh")))
+                self.assertTrue(os.access(os.path.join(target, "cli/check.sh"), os.X_OK), stack)
+                self.assertTrue(os.path.isfile(os.path.join(target, ".github/workflows/cli-codeql.yml")), stack)
                 names = [n for n in read(os.path.join(target, ".github/required-checks")).splitlines()
                          if n and not n.startswith("#")]
                 self.assertEqual(["common", "cli"], names, stack)
@@ -288,13 +296,14 @@ class CliStacksTest(unittest.TestCase):
                 target = self.make(stack)
                 dependabot = read(os.path.join(target, ".github/dependabot.yml"))
                 self.assertEqual(1, dependabot.count("updates:"))
-                self.assertIn("directory: /.github/actions/cli-setup", dependabot)
+                self.assertIn("    directories:\n      - /\n      - /.github/actions/cli-setup\n", dependabot)
+                self.assertEqual(1, dependabot.count("package-ecosystem: github-actions"))
                 self.assertIn(f"  - package-ecosystem: {ecosystem}\n    directory: /cli\n", dependabot)
                 text = read(os.path.join(target, "docs/testing/README.md"))
                 self.assertEqual(1, text.count("| Layer | What | Where | Runs |"))
                 tests = text[text.index("## Tests"):text.index("## Checks")]
                 self.assertIn("| Release pieces | `cli/scripts/release-check.sh`", tests)
-                self.assertLess(tests.index("| Release pieces |"), tests.index("CLI) |"), "shared rows first")
+                self.assertLess(tests.index("| Release pieces |"), tests.index("| Unit (CLI) |"), "shared rows first")
                 self.assertIn("CI `cli codeql`", text[text.index("## Checks"):text.index("## Manual checks")])
                 self.assertIn("| macOS and Windows builds of the CLI |", text[text.index("## Not done and why"):])
 
@@ -375,6 +384,207 @@ class CheckGeneratedTest(unittest.TestCase):
         for text in ("docs/threat-model.md: unfilled {{OWNER}}", "SECURITY.md: missing", ".githooks/pre-push: not",
                      "CLAUDE.md: must be exactly", "backend/README.md: missing"):
             self.assertIn(text, out)
+
+
+class IntoTest(unittest.TestCase):
+    """--into: the templates applied to an existing repository, as GitHub makes one."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "todo-app")
+        os.makedirs(self.repo)
+        git(self.tmp, "init", "-q", "-b", "main", self.repo)
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false")):
+            git(self.repo, "config", key, value)
+        files = {"README.md": "# todo-app\n\nMade on GitHub.\n", "LICENSE": "MIT License\n",
+                 ".gitignore": "build/\n.env\n# mine\n"}
+        for name, text in files.items():
+            with open(os.path.join(self.repo, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        git(self.repo, "add", *files)
+        git(self.repo, "commit", "-q", "-m", "Initial commit")
+        git(self.repo, "remote", "add", "origin", "git@github.com:example/todo-app.git")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def into(self, *extra):
+        return run("--name", "To Do", "--part", "backend/go", "--part", "cli/go", *extra, "--into", self.repo)
+
+    def test_it_keeps_the_license_replaces_the_readme_and_merges_gitignore(self):
+        code, out = self.into("--git")
+        self.assertEqual(0, code, out)
+        self.assertEqual(0, check(self.repo, "backend/go", "cli/go")[0])
+        self.assertEqual("MIT License\n", read(os.path.join(self.repo, "LICENSE")))
+        self.assertIn("# To Do\n", read(os.path.join(self.repo, "README.md")))
+        ignore = read(os.path.join(self.repo, ".gitignore"))
+        self.assertTrue(ignore.startswith("build/\n.env\n# mine\n\n# From the project templates\n"), repr(ignore))
+        self.assertEqual(1, ignore.count(".env\n"))
+        self.assertIn("__pycache__/", ignore)
+        for line in ("README.md: replaced by the template's (the old one is in git history)",
+                     ".gitignore: merged", "LICENSE: kept", "default branch main, repository example/todo-app"):
+            self.assertIn(line, out)
+        self.assertNotIn("add a LICENSE", out)
+        self.assertIn('branches: ["main"]', read(os.path.join(self.repo, ".github/workflows/ci.yml")))
+        self.assertIn("module github.com/example/todo-app/backend\n", read(os.path.join(self.repo, "backend/go.mod")))
+        self.assertIn("module github.com/example/todo-app/cli\n", read(os.path.join(self.repo, "cli/go.mod")))
+        self.assertIn("https://github.com/example/todo-app/releases/latest/download/install.sh",
+                      read(os.path.join(self.repo, "cli/README.md")))
+        self.assertEqual(".githooks", git(self.repo, "config", "core.hooksPath").stdout.strip())
+        self.assertEqual("", git(self.repo, "log", "--oneline", "-1", "--", "AGENTS.md").stdout)
+
+    def test_a_path_both_have_refuses_the_run_and_writes_nothing(self):
+        os.makedirs(os.path.join(self.repo, ".github"))
+        with open(os.path.join(self.repo, ".github", "dependabot.yml"), "w", encoding="utf-8") as f:
+            f.write("version: 2\n")
+        with open(os.path.join(self.repo, "scripts"), "w", encoding="utf-8") as f:
+            f.write("a file where the templates put a folder\n")
+        git(self.repo, "add", ".github/dependabot.yml", "scripts")
+        git(self.repo, "commit", "-q", "-m", "More")
+        code, out = self.into()
+        self.assertEqual(1, code, out)
+        self.assertIn("nothing was written", out)
+        self.assertIn("  .github/dependabot.yml", out)
+        self.assertIn("  scripts\n", out)
+        self.assertEqual("", git(self.repo, "status", "--porcelain").stdout)
+        self.assertEqual("# todo-app\n\nMade on GitHub.\n", read(os.path.join(self.repo, "README.md")))
+
+    def test_a_dirty_tree_a_plain_folder_and_two_targets_are_refused(self):
+        with open(os.path.join(self.repo, "notes.txt"), "w", encoding="utf-8") as f:
+            f.write("not committed\n")
+        code, out = self.into()
+        self.assertEqual(1, code, out)
+        self.assertIn("uncommitted changes", out)
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        code, out = run("--name", "X", "--into", plain)
+        self.assertEqual(1, code, out)
+        self.assertIn("not the top folder of a git repository", out)
+        self.assertEqual([], os.listdir(plain))
+        code, out = run("--name", "X", "--into", plain, os.path.join(self.tmp, "other"))
+        self.assertEqual(2, code, out)
+        self.assertIn("either a TARGET folder or --into EXISTING", out)
+
+    def test_options_win_over_what_the_repository_says(self):
+        code, out = self.into("--repo", "someone/else", "--default-branch", "master")
+        self.assertEqual(0, code, out)
+        self.assertIn('branches: ["master"]', read(os.path.join(self.repo, ".github/workflows/ci.yml")))
+        self.assertIn("module github.com/someone/else/cli\n", read(os.path.join(self.repo, "cli/go.mod")))
+
+
+class OptionsTest(unittest.TestCase):
+    """--repo, --cli-name and the stacks' display names."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.target = os.path.join(self.tmp, "p")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_repo_and_cli_name_fill_urls_module_paths_and_the_command(self):
+        code, out = run("--name", "To Do", "--repo", "example/todo-app", "--cli-name", "todo-cli",
+                        "--part", "cli/rust", "--part", "backend/go", self.target)
+        self.assertEqual(0, code, out)
+        self.assertEqual(0, check(self.target, "cli/rust", "backend/go")[0])
+        self.assertIn('name = "todo-cli"', read(os.path.join(self.target, "cli/Cargo.toml")))
+        self.assertIn("Usage: todo-cli <COMMAND>", read(os.path.join(self.target, "cli/testdata/golden/help.txt")))
+        self.assertIn('name="todo-cli"', read(os.path.join(self.target, "cli/scripts/install.sh")))
+        self.assertIn("github.com/example/todo-app/releases", read(os.path.join(self.target, "cli/docs/releasing.md")))
+        self.assertIn('"github.com/example/todo-app/backend/internal/api"',
+                      read(os.path.join(self.target, "backend/cmd/server/main.go")))
+        self.assertNotIn("no --repo given", out)
+
+    def test_the_defaults_and_bad_values(self):
+        code, out = run("--name", "To Do", "--part", "cli/java-graalvm", self.target)
+        self.assertEqual(0, code, out)
+        self.assertIn('NAME = "todo"', read(os.path.join(self.target, "cli/src/main/java/cli/Main.java")))
+        self.assertIn("<imageName>todo</imageName>", read(os.path.join(self.target, "cli/pom.xml")))
+        self.assertIn("<artifactId>to-do</artifactId>", read(os.path.join(self.target, "cli/pom.xml")))
+        self.assertIn("github.com/OWNER/to-do/releases", read(os.path.join(self.target, "cli/README.md")))
+        self.assertIn("no --repo given: replace OWNER", out)
+        self.assertIn("add a LICENSE", out)
+        for args, message in ((["--repo", "not-a-repo"], "is not OWNER/NAME"), (["--repo", "a/b/c"], "OWNER/NAME"),
+                              (["--cli-name", "1st"], "must start with a letter"),
+                              (["--cli-name", "Todo"], "must start with a letter")):
+            code, out = run("--name", "X", *args, os.path.join(self.tmp, "bad"))
+            self.assertEqual(1, code, out)
+            self.assertIn(message, out)
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "bad")))
+
+    def test_every_stack_readme_names_its_display_name(self):
+        for kind in ("backend", "frontend", "cli"):
+            for stack in sorted(os.listdir(os.path.join(ROOT, kind))):
+                path = os.path.join(ROOT, kind, stack, "README.md")
+                if os.path.isfile(path):
+                    with open(path, encoding="utf-8") as f:
+                        first = f.readline()
+                    self.assertRegex(first, r"^# \{\{PROJECT_NAME\}\} — \w+ \([^()]+\)$", path)
+
+    def test_no_parts_keeps_the_placeholder_rows(self):
+        code, out = run("--name", "Bare", self.target)
+        self.assertEqual(0, code, out)
+        self.assertIn("| — | No parts yet |", read(os.path.join(self.target, "CONTRIBUTING.md")))
+        self.assertIn("| <Part> |", read(os.path.join(self.target, "product/tech-stack.md")))
+        self.assertIn("| T-03 | <Threat> |", read(os.path.join(self.target, "docs/threat-model.md")))
+
+
+class FragmentRowsTest(unittest.TestCase):
+    """merge_rows: placeholder rows go when a part adds rows; threat numbers continue."""
+
+    def setUp(self):
+        sys.path.insert(0, SCRIPTS)
+        import new_project
+        self.np = new_project
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "docs"))
+        self.model = os.path.join(self.tmp, "docs", "threat-model.md")
+        with open(self.model, "w", encoding="utf-8") as f:
+            f.write("# M\n\n## Threats\n\n| ID | Threat | Test |\n| --- | --- | --- |\n| T-01 | Real | t |\n"
+                    "| T-02 | <Threat> | <Test> |\n\n## Assets\n\n| Asset | Why |\n| --- | --- |\n"
+                    "| <Data> | <Cost> |\n")
+        self.rows = os.path.join(self.tmp, "threat-model.md")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+        sys.path.remove(SCRIPTS)
+
+    def test_placeholder_rows_go_and_threat_ids_continue(self):
+        with open(self.rows, "w", encoding="utf-8") as f:
+            f.write("## Threats\n\n| ID | Threat | Test |\n| --- | --- | --- |\n| T-NN | One | a |\n"
+                    "| T-NN | Two | b |\n")
+        self.np.merge_rows(self.rows, self.tmp, os.path.join("docs", "threat-model.md"))
+        out = read(self.model)
+        self.assertIn("| T-01 | Real | t |\n| T-02 | One | a |\n| T-03 | Two | b |\n\n## Assets", out)
+        self.assertNotIn("<Threat>", out)
+        self.assertIn("| <Data> | <Cost> |", out)
+
+
+class CheckGeneratedPlaceholdersTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.target = os.path.join(self.tmp, "p")
+        code, out = run("--name", "P", "--part", "backend/go", self.target)
+        self.assertEqual(0, code, out)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_it_finds_fill_ins_a_part_left_behind(self):
+        self.assertEqual(0, check(self.target, "backend/go")[0])
+        with open(os.path.join(self.target, "backend/README.md"), "a", encoding="utf-8") as f:
+            f.write("\nAnswers within <N> days; `<Code>` is fine.\n")
+        path = os.path.join(self.target, "product/tech-stack.md")
+        row = "| Backend | Go, `net"
+        text = read(path).replace(row, "| <Part> | <Tool> | <Use> | <File> |\n" + row, 1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        code, out = check(self.target, "backend/go")
+        self.assertEqual(1, code, out)
+        self.assertIn("backend/README.md: placeholder <N> left by --part backend/go", out)
+        self.assertNotIn("<Code>", out)
+        self.assertIn("product/tech-stack.md: placeholder row under '## Tools of the parts', which --part backend/go"
+                      " fills: | <Part> |", out)
 
 
 if __name__ == "__main__":

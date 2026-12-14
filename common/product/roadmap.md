@@ -9,11 +9,13 @@ Last updated: {{DATE}}
 
 ## Phase 0 — Foundation
 
-- [ ] The guards are on: `core.hooksPath` is `.githooks`, the agent hook is wired, branch protection on `{{DEFAULT_BRANCH}}` requires pull requests and the CI checks
-- [ ] The mission, user stories and tech stack are written
+- [ ] The git hooks are on: `git config core.hooksPath` prints `.githooks`
+- [ ] Branch protection on `{{DEFAULT_BRANCH}}` requires pull requests and the CI checks: `python3 -I scripts/protect_branch.py --verify` passes (a developer turns it on)
+- [ ] A developer has put the agent hook into the coding agent's own settings, or noted that the agent runs no pre-tool hooks (`AGENTS.md`, Rules the tools enforce)
+- [ ] The mission, user stories and tech stack are written, with no placeholders left (`scripts/check_placeholders.py`)
 - [ ] Each part builds, tests and lints in CI ({{PARTS_LIST}})
 
-**Gate:** CI is green on `{{DEFAULT_BRANCH}}`; a commit on `{{DEFAULT_BRANCH}}` and an attribution line are refused by the hooks.
+**Gate:** CI is green on `{{DEFAULT_BRANCH}}`, which includes `scripts/tests/test_guard.py`: on a real repository, the hooks refuse a commit on `{{DEFAULT_BRANCH}}` and an attribution line.
 
 ## Phase 1 — <Title>
 

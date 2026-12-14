@@ -20,7 +20,14 @@ source of truth. `AGENTS.md` has the full flow; this file is the short version p
 
 ## Build and test
 
-The common checks need Python 3.12+ and git. Each part's `README.md` lists its own commands.
+The common checks need Python 3.12+ and git. Each part has one script that runs everything its CI job runs; its
+`README.md` lists the single commands and the toolchain it needs.
+
+| Part | Checks, as CI runs them |
+| --- | --- |
+{{PARTS_CHECKS}}
+
+The common checks:
 
 ```sh
 python3 -m unittest discover -s scripts/tests -t scripts/tests   # the scripts' own tests
@@ -28,6 +35,7 @@ python3 -I scripts/check_specs.py                                # every AC trac
 python3 -I scripts/check_action_pins.py                          # every action pinned
 python3 -I scripts/check_lockfiles.py                            # every manifest locked
 python3 -I scripts/check_required_checks.py                      # branch protection names real jobs
+python3 -I scripts/check_placeholders.py                         # <Placeholders> left in the docs
 python3 -I scripts/check_toolchains.py                           # toolchain pins against the newest releases (network)
 ```
 
@@ -49,6 +57,7 @@ ruff check scripts
 | Lockfiles | A manifest without its lockfile, a floating version |
 | Specs | An untraced AC, an unanswered constitution article, a Done spec with open tasks |
 | Required checks | A name in `.github/required-checks` that no pull-request job has |
+| Placeholders | A `<Placeholder>` left in the docs once Phase 0 is ticked (a warning before) |
 | Attribution | An attribution line in the PR's commits, title or body |
 | Toolchains (nightly, `toolchains` workflow) | A pinned toolchain older than its newest stable release; the output says what to bump |
 
