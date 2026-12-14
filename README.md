@@ -10,7 +10,7 @@ verify it, and tools find the problems before a reviewer does.
 | --- | --- |
 | `common/` | What every project gets: `AGENTS.md` with the spec flow, `product/` skeletons, `specs/000-template/`, testing index, threat model, PR template, Dependabot, CI, checks and guards |
 | `backend/{java,go,typescript,rust}/` | Backend stacks (phase 2: a README each for now) |
-| `frontend/react-vite/` | Frontend stack (phase 2) |
+| `frontend/react-vite/` | Frontend stack: TypeScript, React, Vite, Vitest, Playwright browser checks in CI |
 | `cli/{java-graalvm,go,rust}/` | CLI stacks (phase 2) |
 | `scripts/new-project.sh` | Puts `common/` and the chosen stacks together into a new folder |
 | `docs/inventory.md` | Where every template item comes from |
@@ -43,6 +43,7 @@ verify it, and tools find the problems before a reviewer does.
 | Every action pinned to a commit SHA | CI |
 | Every acceptance criterion traced to a task; every constitution article answered | CI |
 | shellcheck, actionlint, ruff | CI |
+| Frontend: format, lint, types, unit and browser tests, CSP and bundle budget, npm audit, CodeQL | CI `frontend` jobs |
 
 ## License
 

@@ -34,7 +34,9 @@ jobs:
       - name: actionlint
         env:
           SHELLCHECK_OPTS: -S warning
-        run: actionlint .github/workflows/*.yml common/.github/workflows/*.yml
+        run: |
+          actionlint .github/workflows/*.yml common/.github/workflows/*.yml
+          actionlint frontend/react-vite/.github/workflows/*.yml
 
       - name: ruff
         run: ruff check scripts common/scripts
@@ -43,6 +45,7 @@ jobs:
         run: |
           python3 -I common/scripts/check_action_pins.py .
           python3 -I common/scripts/check_action_pins.py common
+          python3 -I common/scripts/check_action_pins.py frontend/react-vite
 
   test:
     name: test
@@ -84,6 +87,8 @@ jobs:
             parts: backend/rust
           - name: none
             parts: ""
+          - name: frontend
+            parts: frontend/react-vite
     defaults:
       run:
         shell: bash
@@ -131,6 +136,52 @@ jobs:
             exit 1
           fi
           grep -q "no commits on main" err.txt
+
+      # The frontend's own CI job (frontend/react-vite/.github/workflows/frontend.yml), step for step.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.name == 'frontend'
+        with:
+          node-version-file: frontend/react-vite/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/react-vite/package-lock.json
+
+      - name: Frontend checks and build
+        if: matrix.name == 'frontend'
+        working-directory: ${{ runner.temp }}/demo/frontend
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run check
+          npm audit --audit-level=high
+          echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+        id: frontend
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.name == 'frontend'
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.frontend.outputs.version }}-chromium
+
+      - name: Frontend browser checks
+        if: matrix.name == 'frontend'
+        working-directory: ${{ runner.temp }}/demo/frontend
+        env:
+          CACHED: ${{ steps.browsers.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [ "$CACHED" = true ]; then npx playwright install-deps chromium; else npx playwright install --with-deps --only-shell chromium; fi
+          npm run e2e
+
+      - name: Upload the browser check report
+        if: failure() && matrix.name == 'frontend'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            ${{ runner.temp }}/demo/frontend/playwright-report/
+            ${{ runner.temp }}/demo/frontend/test-results/
+          retention-days: 14
 
   attribution:
     name: attribution
