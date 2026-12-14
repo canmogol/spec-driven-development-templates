@@ -1,0 +1,25 @@
+# Nightly: is a stack's pinned toolchain (rust-toolchain.toml, .nvmrc, the go line of go.mod, the Maven wrapper's
+# Maven) older than its newest stable release? Dependabot moves neither these pins nor the CLI stacks' manifests
+# (CONTRIBUTING.md, Keeping the stacks current). A failure names the file and what to bump. Never runs on pull requests.
+name: toolchains
+
+on:
+  schedule:
+    - cron: "7 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  toolchains:
+    name: toolchains
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every stack's toolchain pins against the newest releases
+        run: python3 -I common/scripts/check_toolchains.py .

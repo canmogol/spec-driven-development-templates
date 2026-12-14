@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   The CLI, built with Maven (./mvnw) on GraalVM 25. Every version is fixed (no ranges); the enforcer refuses a plugin
-  without one, and Maven checks every downloaded file against .mvn/checksums/ (see .mvn/maven.config).
+  without one, and Maven checks every download against the repository's checksums (.mvn/maven.config).
 
   ./mvnw verify                      format check, compile with -Xlint:all -Werror and Error Prone, tests
   ./mvnw -Pnative -DskipTests package  the native binary target/{{PROJECT_SLUG}} (-Ob; -Dnative.optimize=-O2 for releases)
   ./mvnw -Pmutation verify           PIT mutation testing (nightly)
-  ./mvnw -Pvulnerabilities verify    OWASP dependency-check, fails at CVSS 7 (nightly; needs NVD_API_KEY)
+  ./mvnw cyclonedx:makeBom           the dependency list target/bom.json, which osv-scanner reads (nightly)
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -30,6 +30,7 @@
     <picocli.version>4.7.7</picocli.version>
     <junit.version>5.14.5</junit.version>
     <archunit.version>1.5.1</archunit.version>
+    <cyclonedx.version>2.9.3</cyclonedx.version>
     <errorprone.version>2.53.0</errorprone.version>
     <!-- 1.36 and 1.37 fail inside spotless 3.12 (InvocationTargetException); move on when Dependabot offers a pair that works. -->
     <google-java-format.version>1.35.0</google-java-format.version>
@@ -110,6 +111,16 @@
         <plugin>
           <artifactId>maven-site-plugin</artifactId>
           <version>3.22.0</version>
+        </plugin>
+        <!-- The dependency list (target/bom.json) the nightly vulnerability scan reads: ./mvnw cyclonedx:makeBom -->
+        <plugin>
+          <groupId>org.cyclonedx</groupId>
+          <artifactId>cyclonedx-maven-plugin</artifactId>
+          <version>${cyclonedx.version}</version>
+          <configuration>
+            <outputFormat>json</outputFormat>
+            <includeTestScope>true</includeTestScope>
+          </configuration>
         </plugin>
       </plugins>
     </pluginManagement>
@@ -276,37 +287,6 @@
                 <phase>verify</phase>
                 <goals>
                   <goal>mutationCoverage</goal>
-                </goals>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-
-    <profile>
-      <id>vulnerabilities</id>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.owasp</groupId>
-            <artifactId>dependency-check-maven</artifactId>
-            <version>13.1.0</version>
-            <configuration>
-              <failBuildOnCVSS>7</failBuildOnCVSS>
-              <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
-              <skipTestScope>false</skipTestScope>
-              <formats>
-                <format>HTML</format>
-                <format>JSON</format>
-              </formats>
-            </configuration>
-            <executions>
-              <execution>
-                <id>vulnerabilities</id>
-                <phase>verify</phase>
-                <goals>
-                  <goal>check</goal>
                 </goals>
               </execution>
             </executions>

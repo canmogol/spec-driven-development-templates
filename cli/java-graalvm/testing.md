@@ -18,7 +18,7 @@
 | `javac -Xlint:all -Werror` with Error Prone | CI `cli` jobs | Any warning or Error Prone finding |
 | Maven `--strict-checksums` (`.mvn/maven.config`) | Every build | A download that doesn't match the repository's checksum |
 | `./mvnw` distribution SHA-256 | Every build | A Maven download that doesn't match `maven-wrapper.properties` |
-| OWASP dependency-check | Nightly (`cli-nightly`), with the `NVD_API_KEY` secret | A dependency with a CVSS 7 or higher vulnerability |
+| osv-scanner on the CycloneDX dependency list (`./mvnw cyclonedx:makeBom`) | Nightly (`cli-nightly`), no secret needed | A known vulnerability in any dependency, test scope included |
 | Native build with `--future-defaults=all` | Nightly, as a report | Warns when a future GraalVM default breaks the build |
 
 ## Not done and why
@@ -27,4 +27,5 @@
 | --- | --- | --- |
 | Fuzzing (Java CLI) | Jazzer adds a native agent and a JUnit engine for one escaper | JSON escaping unit tests; add Jazzer with the first parser |
 | A lockfile of Maven checksums (trusted checksums) | Maven 3's resolver keeps them under the local repository, not the project | Fixed versions, the enforcer and `--strict-checksums` |
+| OWASP dependency-check (Java CLI) | Needs an `NVD_API_KEY` secret and a long first download | osv-scanner nightly |
 | Native-image tests of the JUnit suite (`nativeTest`) | The smoke run covers the sample's paths | Add `-Pnative test` when code needs reflection or resources |

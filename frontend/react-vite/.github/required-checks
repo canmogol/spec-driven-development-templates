@@ -1,0 +1,4 @@
+# Appended to the project's .github/required-checks by new-project.sh: the frontend workflow's checks job (format,
+# lint, types, unit and browser tests, build, audit). CodeQL (frontend codeql) is left out: it needs code scanning on
+# the repository.
+frontend

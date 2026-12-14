@@ -275,6 +275,99 @@ jobs:
       - name: Release pieces
         run: cli/scripts/release-check.sh
 
+  # Each generated project's CodeQL job, with the settings read from the project's own workflow
+  # (scripts/codeql_job.py) and nothing uploaded: proof that the job each stack ships analyzes its code, and that
+  # the sample code has no finding.
+  codeql:
+    name: codeql (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: backend/java, workflow: backend-codeql.yml, job: analyze }
+          - { part: backend/go, workflow: backend-codeql.yml, job: analyze }
+          - { part: backend/typescript, workflow: backend-codeql.yml, job: analyze }
+          - { part: backend/rust, workflow: backend-codeql.yml, job: analyze }
+          - { part: frontend/react-vite, workflow: frontend.yml, job: codeql }
+          - { part: cli/go, workflow: cli.yml, job: codeql }
+          - { part: cli/rust, workflow: cli.yml, job: codeql }
+          - { part: cli/java-graalvm, workflow: cli.yml, job: codeql }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: templates
+          persist-credentials: false
+
+      # Into the workspace root, as a real project, with the templates moved out so CodeQL reads only the project.
+      - name: Generate and read the project's CodeQL job
+        id: job
+        env:
+          PART: ${{ matrix.part }}
+          WORKFLOW: ${{ matrix.workflow }}
+          JOB: ${{ matrix.job }}
+        run: |
+          set -eu
+          mv templates "$RUNNER_TEMP/templates"
+          "$RUNNER_TEMP/templates/scripts/new-project.sh" --name "Demo" --description "A project made by CI." \
+            --part "$PART" "$RUNNER_TEMP/demo"
+          cp -a "$RUNNER_TEMP/demo/." "$GITHUB_WORKSPACE/"
+          python3 -I "$RUNNER_TEMP/templates/scripts/codeql_job.py" . "$WORKFLOW" "$JOB" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.job.outputs.setup == 'go'
+        with:
+          go-version-file: ${{ steps.job.outputs.go-version-file }}
+          cache: false
+
+      - uses: ./.github/actions/cli-setup
+        if: steps.job.outputs.setup == 'cli'
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ steps.job.outputs.languages }}
+          build-mode: ${{ steps.job.outputs.build-mode }}
+          source-root: ${{ steps.job.outputs.source-root }}
+          queries: ${{ steps.job.outputs.queries }}
+          config: ${{ steps.job.outputs.config }}
+
+      - name: Build for CodeQL
+        if: steps.job.outputs.build != ''
+        env:
+          BUILD: ${{ steps.job.outputs.build }}
+        run: $BUILD
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: ${{ steps.job.outputs.category }}
+          upload: never
+          output: ${{ runner.temp }}/sarif
+
+      # The sample code must be clean: a finding here would make every new project's first pull request red.
+      - name: No findings
+        env:
+          SARIF: ${{ runner.temp }}/sarif
+        run: |
+          python3 -I - "$SARIF" <<'EOF'
+          import glob, json, sys
+          total = 0
+          for path in sorted(glob.glob(sys.argv[1] + "/*.sarif")):
+              with open(path, encoding="utf-8") as f:
+                  runs = json.load(f)["runs"]
+              for result in (r for run in runs for r in run.get("results", [])):
+                  total += 1
+                  where = result.get("locations", [{}])[0].get("physicalLocation", {})
+                  line = where.get("region", {}).get("startLine", "?")
+                  print(f"{where.get('artifactLocation', {}).get('uri', '?')}:{line}: {result.get('ruleId')}:",
+                        result.get("message", {}).get("text", ""))
+              print(path.rsplit("/", 1)[-1], "read")
+          print(total, "findings")
+          sys.exit(1 if total else 0)
+          EOF
+
   attribution:
     name: attribution
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'

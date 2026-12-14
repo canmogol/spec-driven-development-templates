@@ -51,7 +51,7 @@ scripts/check.sh           # enforcer, format check, -Xlint:all -Werror with Err
 ./mvnw verify              # the JVM part only
 scripts/build.sh           # target/{{PROJECT_SLUG}} with -Ob; CLI_RELEASE=1 for -O2
 scripts/release-check.sh   # the archive, SHA256SUMS and install.sh against the local build
-scripts/nightly.sh         # PIT, dependency-check (with NVD_API_KEY), --future-defaults=all report
+scripts/nightly.sh         # PIT, osv-scanner on the CycloneDX list, --future-defaults=all report
 ./mvnw spotless:apply      # format the code
 ./mvnw test -Dgolden.update=true   # rewrite the golden help texts
 ```

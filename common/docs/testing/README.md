@@ -25,6 +25,7 @@ Last updated: {{DATE}}
 | `scripts/check_lockfiles.py` | CI `common`, `pre-commit` hook | A manifest without its lockfile; a floating Maven version |
 | `scripts/check_specs.py` | CI `common` | An untraced AC or task, an unanswered constitution article, a Done spec with open tasks |
 | `scripts/check_required_checks.py` | CI `common` | A name in `.github/required-checks` that no pull-request job has |
+| `scripts/check_toolchains.py` | Nightly (`toolchains` workflow), never on PRs | A `rust-toolchain.toml`, `.nvmrc`, `go.mod` go line or Maven wrapper older than the newest stable release (LTS for Node); a feed it can't read is "unknown", not a failure |
 | `scripts/guard.py check-commits`, `check-text` | CI `common`, pull requests | Attribution lines in the PR's commits, title or body |
 | `scripts/guard.py` git hooks and agent hook | Locally | Commits and pushes to `{{DEFAULT_BRANCH}}`, force pushes, `--no-verify`, attribution; an agent running `protect_branch.py` or changing branch protection; `gh pr merge` under `merge: person` |
 | Branch protection (`scripts/protect_branch.py`, run once by a developer) | GitHub | A merge without a PR or without the required checks, a force push, deleting `{{DEFAULT_BRANCH}}` |

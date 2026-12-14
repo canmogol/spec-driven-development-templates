@@ -44,9 +44,32 @@ ruff check scripts common/scripts
 | `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs |
 | `generate` | A generated project with a missing file, an unfilled placeholder, or a failing check or test of its own |
 | `cli` | A generated CLI (per stack) whose `cli/scripts/check.sh` or `release-check.sh` fails |
+| `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
 | `attribution` | An attribution line in the PR's commits, title or body |
 
+The `toolchains` workflow runs nightly, never on pull requests: `common/scripts/check_toolchains.py` on every stack.
+
 Pinned actions: see `common/CONTRIBUTING.md` (Pinned actions) for how to find a release's commit SHA.
+
+## Keeping the stacks current
+
+| What | Who updates it |
+| --- | --- |
+| Actions in the workflows here, in `cli/_shared/` and in the CLI setup actions | Dependabot (`.github/dependabot.yml`) |
+| Backend and frontend manifests (`backend/*/`, `frontend/react-vite/`) | Dependabot, one entry per stack |
+| CLI manifests: `cli/go/go.mod`, `cli/rust/Cargo.toml`, `cli/java-graalvm/pom.xml` | By hand: they hold `{{PROJECT_SLUG}}` placeholders, so Dependabot can't read them |
+| Actions in `common/` and the stacks' own workflows (same pins as here) | By hand, in step with this repository's |
+| Toolchains: `rust-toolchain.toml`, `.nvmrc`, the `go` line of `go.mod`, the Maven wrapper | By hand; Dependabot moves none of them |
+
+The signal for the hand-kept ones is the nightly `toolchains` workflow: it fails when a pinned toolchain is older than
+its newest stable release (newest LTS for Node) and prints what to bump. To update by hand:
+
+1. Run `python3 -I common/scripts/check_toolchains.py .` (it reads the official release feeds over https).
+2. Bump each file it names, in every stack that pins the same toolchain, in one pull request.
+3. For a CLI manifest, generate the stack (`scripts/new-project.sh --part cli/STACK`), update its dependencies there
+   (`go get -u ./...`, `cargo update`, the pom's versions), and copy the manifest and lockfile changes back, keeping
+   the placeholders.
+4. Let the `generate`, `cli` and `codeql` jobs prove the stacks still build.
 
 ## License
 

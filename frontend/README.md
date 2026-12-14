@@ -17,6 +17,7 @@ From the inventory's **type: frontend** rows (`../docs/inventory.md`).
 | Escaping of every server value; a Content-Security-Policy with no inline script | Tests on hostile strings; a build check for inline scripts; a browser test on the served headers |
 | A manual-checks table: browsers, widths, results | `docs/testing/README.md` |
 | Lockfile, `npm ci` with install scripts off, audit on every PR and nightly | `scripts/check_lockfiles.py`; CI |
+| The `frontend` CI job is a required check (`.github/required-checks`, `scripts/protect_branch.py`) | `check_required_checks.py` |
 
 ## Stacks
 

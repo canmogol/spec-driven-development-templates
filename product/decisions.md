@@ -23,6 +23,9 @@ Last updated: 2026-12-14
 | D-010 | In a generated project the agent merges green PRs, unless `AGENTS.md` says `merge: person` | Accepted |
 | D-011 | Branch protection is a script a developer runs, never an agent | Accepted |
 | D-012 | CLI templates: picocli, cobra and clap; shared release pieces; linux-amd64 and linux-arm64; `install.sh` verifies attestations | Accepted |
+| D-013 | No generated project needs a secret: the Java vulnerability scans are osv-scanner on a CycloneDX list, not OWASP dependency-check | Accepted |
+| D-014 | Toolchain pins and the CLI manifests are updated by hand; a nightly check against the official release feeds is the signal | Accepted |
+| D-015 | The templates' CI runs each stack's CodeQL job on its generated project, with nothing uploaded | Accepted |
 
 ---
 
@@ -156,6 +159,50 @@ by default.
 
 **Source.** User, 2026-12-14 (picocli, cobra, clap; attestations); spec 004 (layout, targets).
 
+## D-013 — No secrets in generated projects
+
+**Decision.** Every check a generated project runs works without a repository secret. Both Java stacks scan for known
+vulnerabilities with osv-scanner (a pinned release checked by SHA-256) on the CycloneDX list of every dependency
+(`./mvnw cyclonedx:makeBom`), nightly; `cli/java-graalvm` drops OWASP dependency-check and its `NVD_API_KEY`.
+
+**Why.** A check that is skipped without a secret is a check most new projects never run; osv-scanner needs no key and
+no hours-long first download.
+
+**Rejected.** OWASP dependency-check with an `NVD_API_KEY` secret; skipping the scan when the key is missing.
+
+**Source.** User, 2026-12-14; spec 005.
+
+## D-014 — Hand-kept versions and the nightly toolchain check
+
+**Decision.** `rust-toolchain.toml`, `.nvmrc`, the `go` line of `go.mod`, the Maven wrapper's Maven and the CLI stacks'
+manifests (which hold placeholders) are updated by hand. `common/scripts/check_toolchains.py` compares each pin that
+exists with the newest stable release from the official feed (Go's download list, Node's index (LTS), the Rust stable
+channel manifest, Maven Central's metadata) and fails the nightly `toolchains` workflow, never a pull request, when
+one is behind, printing what to bump. A feed it can't read is "unknown", not a failure. Generated projects get the
+same workflow; this repository runs it on every stack.
+
+**Why.** Dependabot moves neither toolchain pins nor manifests it can't parse; a nightly failure is a signal without
+blocking anyone's pull request on an upstream release.
+
+**Rejected.** A pull-request check (an upstream release would turn every PR red); Renovate (another service).
+
+**Source.** User, 2026-12-14; spec 005.
+
+## D-015 — CodeQL jobs proven in the templates' CI
+
+**Decision.** The templates' CI has one `codeql` job with a matrix row per stack. Each row generates the project,
+reads the settings of the stack's own CodeQL job with `scripts/codeql_job.py` (which refuses a step it doesn't
+know), runs the same setup, init, build and analyze steps with `upload: never`, grants no `security-events` permission,
+and fails on any finding: a finding in the sample code would make every new project's first pull request red.
+
+**Why.** actionlint shows a CodeQL job is well formed, not that CodeQL can analyze the code; reading the settings from
+the generated workflow keeps the proof in step with what projects get.
+
+**Rejected.** Uploading results to this repository's code scanning (alerts about sample code); a copy of each job's
+settings in the matrix.
+
+**Source.** User, 2026-12-14; spec 005.
+
 ---
 
 ## Questions and answers
@@ -174,3 +221,6 @@ by default.
 | Q10 | Who merges in a generated project? | The agent, with a documented switch to a person | Sets `AGENTS.md` and the guard | D-010 |
 | Q11 | Who turns on branch protection? | A developer, with a script; never an agent | Sets `protect_branch.py` and the guard | D-011 |
 | Q12 | Which argument parsers, and what does a CLI release check? | picocli, cobra, clap; SHA-256 and, with `gh`, the attestation | Sets the CLI templates | D-012 |
+| Q13 | May a generated check need a secret? | No; osv-scanner replaces OWASP dependency-check | Sets the Java scans | D-013 |
+| Q14 | How do hand-kept toolchains and manifests stay current? | A nightly check against the official release feeds | Sets `check_toolchains.py` | D-014 |
+| Q15 | Does the templates' CI run the stacks' CodeQL jobs? | Yes, one matrix job, nothing uploaded | Sets the `codeql` job | D-015 |
