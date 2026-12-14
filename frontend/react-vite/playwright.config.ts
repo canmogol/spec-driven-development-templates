@@ -1,11 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
+import { HOST, PREVIEW_PORT, STAND_IN_PORT } from "./scripts/servers.ts";
 
 // Browser checks run in CI against `vite preview` of the production build. Chromium only: see README.md
 // ("Browsers") for why WebKit and Firefox are left out and how to add them.
-const port = 4173;
-// The stand-in backend (e2e/stand-in-api.ts) that `vite preview` proxies /health and /api to.
-const apiPort = 18080;
+//
+// `vite preview` proxies /health and /api to a backend: the stand-in (e2e/stand-in-api.ts) by default, so the
+// frontend's own job needs no other toolchain; with E2E_BACKEND set to a command that starts the real backend in the
+// foreground (the e2e-frontend workflow sets `../backend/serve.sh`), that backend instead, on the same port.
 const ci = process.env["CI"] !== undefined && process.env["CI"] !== "";
+const realBackend = process.env["E2E_BACKEND"] ?? "";
+const api = `http://${HOST}:${String(STAND_IN_PORT)}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -15,22 +19,24 @@ export default defineConfig({
   ...(ci ? { workers: 2 } : {}),
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://127.0.0.1:${String(port)}`,
+    baseURL: `http://${HOST}:${String(PREVIEW_PORT)}`,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: `node e2e/stand-in-api.ts ${String(apiPort)}`,
-      url: `http://127.0.0.1:${String(apiPort)}/health`,
+      command: realBackend === "" ? `node e2e/stand-in-api.ts ${String(STAND_IN_PORT)}` : realBackend,
+      env: { HOST, PORT: String(STAND_IN_PORT) },
+      url: `${api}/health`,
       reuseExistingServer: !ci,
-      timeout: 30_000,
+      // A real backend may build first (Maven, cargo); the stand-in starts at once.
+      timeout: realBackend === "" ? 30_000 : 300_000,
     },
     {
-      command: `npm run preview -- --host 127.0.0.1 --port ${String(port)}`,
-      url: `http://127.0.0.1:${String(port)}`,
-      env: { VITE_API_PROXY: `http://127.0.0.1:${String(apiPort)}` },
+      command: "npm run preview",
+      url: `http://${HOST}:${String(PREVIEW_PORT)}`,
+      env: { VITE_API_PROXY: api },
       reuseExistingServer: !ci,
       timeout: 60_000,
     },

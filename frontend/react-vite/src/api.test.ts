@@ -1,6 +1,7 @@
 import fc from "fast-check";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ApiError, fetchHealth, parseHealth } from "./api.ts";
+import { requestUrl, stubFetch } from "./test-fetch.ts";
 
 describe("parseHealth", () => {
   it("accepts an object with a status string", () => {
@@ -28,7 +29,22 @@ describe("parseHealth", () => {
 
 describe("fetchHealth", () => {
   it("turns a body that is not JSON into an ApiError", async () => {
-    const fetchFn = vi.fn(() => Promise.resolve(new Response("<html>", { status: 200 })));
+    const fetchFn = stubFetch(() => new Response("<html>", { status: 200 }));
     await expect(fetchHealth("https://api.example.invalid", fetchFn)).rejects.toThrow("not JSON");
+  });
+
+  it("asks for JSON at {baseUrl}/health", async () => {
+    const fetchFn = stubFetch(() => new Response(JSON.stringify({ status: "ok" })));
+    await expect(fetchHealth("https://api.example.invalid", fetchFn)).resolves.toEqual({ status: "ok" });
+    const [input, init] = fetchFn.mock.calls[0] ?? [];
+    expect(input === undefined ? "" : requestUrl(input)).toBe("https://api.example.invalid/health");
+    expect(new Headers(init?.headers).get("Accept")).toBe("application/json");
+  });
+});
+
+describe("requestUrl", () => {
+  it("reads a string, a URL and a Request alike", () => {
+    const url = "https://api.example.invalid/health";
+    expect([url, new URL(url), new Request(url)].map(requestUrl)).toEqual([url, url, url]);
   });
 });

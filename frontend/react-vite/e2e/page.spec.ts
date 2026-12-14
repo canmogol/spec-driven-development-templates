@@ -1,8 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// The built page calls the API on its own origin (VITE_API_URL is empty unless set). The tests answer for it with
-// page.route, so they need no backend and no network.
+// The built page calls the API on its own origin (VITE_API_URL is empty unless set). Most tests answer for it with
+// page.route, so they control every answer, error states included; one goes through `vite preview`'s proxy to the
+// backend (the stand-in, or the real one with E2E_BACKEND). For a control the page changes only after the server
+// answers (a checkbox, a toggle), click() it and then expect the new state; check() fails when the state doesn't
+// change at once.
 const health = "**/health";
 
 function collectCspViolations(page: Page): string[] {
@@ -26,13 +29,13 @@ for (const width of [360, 768, 1280]) {
 }
 
 test("reaches the backend through the preview proxy, on its own origin", async ({ page }) => {
-  // No page.route: the request goes to `vite preview`, which forwards it to the stand-in backend.
+  // No page.route: the request goes to `vite preview`, which forwards it to the backend.
   const violations = collectCspViolations(page);
   const request = page.waitForRequest(health);
   await page.goto("/");
   await page.getByRole("button", { name: "Check the API" }).click();
   expect(new URL((await request).url()).origin).toBe(new URL(page.url()).origin);
-  await expect(page.getByTestId("health-status")).toHaveText("proxied");
+  await expect(page.getByTestId("health-status")).toHaveText("ok");
   expect(violations).toEqual([]);
 });
 

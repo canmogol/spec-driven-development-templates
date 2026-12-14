@@ -27,8 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # The API the built page calls; empty, its own origin. Set a repository variable for an API on another origin.
-      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      # The build this job checks calls its own origin (the preview proxy), never a deployment: a repository variable
+      # here would point the browser checks at a real API. A deploy workflow sets VITE_API_URL for its own build.
+      VITE_API_URL: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

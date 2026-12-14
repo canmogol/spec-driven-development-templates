@@ -27,7 +27,7 @@ new-project.sh appends each table row below to the table under the same heading 
 
 | Check | When | How |
 | --- | --- | --- |
-| The page in Firefox and Safari at 360 and 1280 px | Before a release, after a layout change | `npm run build && npm run preview`, open `http://localhost:4173` |
+| The page in Firefox and Safari at 360 and 1280 px | Before a release, after a layout change | `npm run build && npm run preview`, open `http://127.0.0.1:4173` |
 
 ## Not done and why
 

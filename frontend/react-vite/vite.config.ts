@@ -2,6 +2,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { pagePolicy, securityHeaders } from "./scripts/csp.ts";
+import { DEV_PORT, HOST, PREVIEW_PORT } from "./scripts/servers.ts";
 import { apiBaseUrl, apiProxyTarget, PROXIED_PATHS } from "./src/config.ts";
 
 /** Adds the Content-Security-Policy meta tag to the built page (not in dev, where Vite injects inline scripts). */
@@ -29,8 +30,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), cspMeta(apiUrl)],
     build: { sourcemap: false, assetsInlineLimit: 0 },
-    server: { proxy },
-    preview: { port: 4173, headers: securityHeaders(apiUrl), proxy },
+    server: { host: HOST, port: DEV_PORT, strictPort: true, proxy },
+    preview: { host: HOST, port: PREVIEW_PORT, strictPort: true, headers: securityHeaders(apiUrl), proxy },
     test: {
       environment: "jsdom",
       include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
