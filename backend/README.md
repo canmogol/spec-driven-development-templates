@@ -1,7 +1,7 @@
 # Backend templates
 
 A server that the frontend and the CLI talk to. `scripts/new-project.sh --part backend/STACK` copies one stack's files
-to the new project's `backend/`. Status: phase 2 (each stack holds only its README for now).
+to the new project's `backend/`; its workflows go to `.github/workflows/backend*.yml`.
 
 ## What every backend stack gets
 
@@ -20,11 +20,25 @@ From the inventory's **type: backend** rows (`../docs/inventory.md`).
 | Coverage as a report in the job summary, not a gate | CI build job |
 | Threat model rows for the API: authentication, authorization, input validation | Security tests named in `docs/threat-model.md` |
 
+## What every backend stack has now (spec 002)
+
+| Item | Where |
+| --- | --- |
+| `GET /health` and `GET /api/hello?name=X` (JSON), a name-length limit from configuration | Each stack's source |
+| Unit tests, HTTP tests against a real server or the router, a property or fuzz test | Each stack's tests |
+| An architecture rule: environment, processes and outbound network each in one module | ArchUnit, a Go AST test, ESLint, clippy |
+| `check.sh`: format, lint, types or `-Werror`, tests, build, as CI runs them | `backend/STACK/check.sh` |
+| `backend` CI job (a required check), `backend nightly` (vulnerabilities, fuzz or mutation), `backend codeql` | `backend/STACK/.github/workflows/` |
+| Dependabot entry, testing rows | `backend/STACK/.github/dependabot.yml`, `backend/STACK/testing.md` |
+
+Not yet: the OpenAPI contract and reference, structured events, canary leak tests, coverage reports (see each
+stack's `testing.md`, Not done and why).
+
 ## Stacks
 
-| Stack | Folder |
-| --- | --- |
-| Java (Maven) | `java/` |
-| Go | `go/` |
-| TypeScript on Node | `typescript/` |
-| Rust | `rust/` |
+| Stack | Framework | Folder |
+| --- | --- | --- |
+| Java 25 (Maven wrapper) | Spring Boot | `java/` |
+| Go | `net/http` | `go/` |
+| TypeScript on Node | Hono, portable to Workers and Lambda@Edge | `typescript/` |
+| Rust | axum on tokio | `rust/` |

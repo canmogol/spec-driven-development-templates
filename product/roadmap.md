@@ -20,7 +20,7 @@ Spec: `../specs/001-process-core/`
 
 ## Phase 2 — Stack templates
 
-- [ ] `backend/java`, `backend/go`, `backend/typescript`, `backend/rust`: build, tests, checks and CI job each
+- [x] `backend/java`, `backend/go`, `backend/typescript`, `backend/rust`: build, tests, checks and CI job each (spec `../specs/002-backend-stacks/`)
 - [x] `frontend/react-vite`: build, tests, checks, browser check and CI job (spec `../specs/003-frontend-stack/`)
 - [ ] `cli/java-graalvm`, `cli/go`, `cli/rust`: build, tests, checks, CI job and release workflow each
 - [ ] CI generates one project per stack and runs its build and tests
