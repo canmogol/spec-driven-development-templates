@@ -42,3 +42,18 @@ npm --prefix backend run mutation       # Stryker, as the nightly job runs it
 | `src/outbound/` | `fetch`: outbound HTTP has one owner |
 
 `.npmrc` saves exact versions and skips install scripts; `package-lock.json` pins the rest.
+
+## Remove the sample
+
+The sample is `GET /api/hello` and its name limit; `GET /health` stays. Once the first real endpoint exists,
+remove the sample from these places (a test in the templates checks that each path exists):
+
+| Where | What |
+| --- | --- |
+| `backend/src/app.ts` | `greeting`, `BadName`, the `/api/hello` route |
+| `backend/src/config.ts` | `maxNameLength` and `MAX_NAME_LENGTH` |
+| `backend/test/app.test.ts` | The `/api/hello` and `greeting` cases, the fast-check property on names |
+| `backend/test/config.test.ts` | `MAX_NAME_LENGTH` cases |
+| `backend/README.md` | The `MAX_NAME_LENGTH` row and the `curl` line |
+| `docs/testing/README.md` | The greeting in the `(backend)` rows |
+| `contract/examples/hello.json` (with a client part) | The whole file |

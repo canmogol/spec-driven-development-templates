@@ -30,6 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # rustup is on the runner; the first cargo call installs the release rust-toolchain.toml names.
+      - uses: ./.github/actions/backend-setup
+
       - name: Checks and tests
         run: backend/check.sh

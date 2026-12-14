@@ -30,4 +30,4 @@
 | Fuzzing with Jazzer (backend) | Another agent and plugin for a two-endpoint sample | The seeded property test |
 | Coverage report with JaCoCo (backend) | Kept the build small; add it with the first real module | PIT nightly |
 | OWASP dependency-check | Needs an NVD API key and a long first download | osv-scanner nightly |
-| API contract (backend) | The sample has two endpoints; add an OpenAPI file with the first real one, test the backend against it and generate the frontend's and CLI's clients from it | HTTP tests on the responses; the frontend's `parseHealth` checks the shape at runtime |
+| OpenAPI file and generated clients (backend) | The sample has two endpoints; add `contract/openapi.yaml` with the first real one and generate the frontend's and CLI's clients from it | HTTP tests on the responses; with a frontend or CLI part, `contract/examples/` replayed against the running backend in CI `contract` |

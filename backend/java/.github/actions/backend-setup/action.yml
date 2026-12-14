@@ -1,0 +1,13 @@
+# The backend's toolchain, for every workflow that builds or runs it (backend.yml, the contract and end-to-end jobs):
+# Java 25 (Temurin) with the Maven cache keyed on backend/pom.xml; the Maven wrapper fetches Maven itself.
+name: backend-setup
+description: Java for the backend
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "25"
+        cache: maven
+        cache-dependency-path: backend/pom.xml
