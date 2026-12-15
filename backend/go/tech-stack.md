@@ -16,4 +16,7 @@ when it adds rows to a table, that table's placeholder rows go first. This file 
 | --- | --- | --- |
 | Name length on `/api/hello` | 64 characters (1 to 1024) | `MAX_NAME_LENGTH` |
 | Time to read a request | 10 s (1 to 300) | `READ_TIMEOUT_SECONDS` |
+| Time to handle a request and write its answer | 10 s (1 to 300) | `WRITE_TIMEOUT_SECONDS` |
+| Time a kept-alive connection waits for its next request | 60 s (1 to 3600) | `IDLE_TIMEOUT_SECONDS` |
+| Host names a request may name | `localhost`, `127.0.0.1`, `::1`, `HOST` (1 to 16) | `ALLOWED_HOSTS` |
 | Request headers | 16 KB | `backend/cmd/server/main.go` |

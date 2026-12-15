@@ -6,9 +6,9 @@ An HTTP API on Spring Boot (Spring MVC), Java 25, built with the Maven wrapper.
 
 | Path | What it is |
 | --- | --- |
-| `src/main/java/app/backend/api/` | `HelloController` (`GET /health`, `GET /api/hello?name=X`) and the greeting rule |
-| `src/main/java/app/backend/config/` | `BackendProperties`: the backend's settings and their limits |
-| `src/main/resources/application.properties` | Port, shutdown and request limits |
+| `src/main/java/app/backend/api/` | `HelloController` (`GET /health`, `GET /api/hello?name=X`), the greeting rule, `HostCheck` (421) |
+| `src/main/java/app/backend/config/` | `BackendProperties`: the backend's settings and their limits; `HostNames`: the `Host` forms |
+| `src/main/resources/application.properties` | Port, shutdown, request limits, Tomcat's timeouts |
 | `src/test/java/` | JUnit 5 tests and the ArchUnit architecture test |
 | `mvnw`, `.mvn/` | The Maven wrapper (Maven pinned by SHA-256), JVM flags for Error Prone, retry settings |
 | `check.sh` | Every check CI runs on a pull request |
@@ -34,6 +34,22 @@ curl -s '127.0.0.1:8080/api/hello?name=Ada'
 | `server.address` | `HOST` | 127.0.0.1 (this machine only) | An IP address; `0.0.0.0` in a container |
 | `server.port` | `PORT` | 8080 | — |
 | `backend.max-name-length` | `BACKEND_MAX_NAME_LENGTH` | 64 | 1–1024 characters |
+| `backend.connection-timeout-seconds` | `BACKEND_CONNECTION_TIMEOUT_SECONDS` | 10 | 1–300: every wait on the client, reading the request or writing the answer (Tomcat's `connectionTimeout`) |
+| `backend.idle-timeout-seconds` | `BACKEND_IDLE_TIMEOUT_SECONDS` | 60 | 1–3600: a kept-alive connection's wait for its next request (Tomcat's `keepAliveTimeout`) |
+| `backend.allowed-hosts` | `BACKEND_ALLOWED_HOSTS` | `localhost`, `127.0.0.1`, `::1`, plus `HOST` unless it is `0.0.0.0` or `::` | 1–16 host names or IP addresses, comma-separated, no ports; `*`, `0.0.0.0` and `::` refused, set but empty refused |
+
+`application.properties` hands the two timeouts to Tomcat (`server.tomcat.connection-timeout`,
+`server.tomcat.keep-alive-timeout`), so `BackendProperties` range-checks the values Tomcat runs with. Tomcat has no
+separate write timeout and no deadline for handling a whole request: the connection timeout bounds each wait for the
+client in both directions (a slow request, a client that stops reading), and a request that is being handled runs
+until it is done.
+
+## The `Host` check
+
+`HostCheck`, the first servlet filter, answers 421 with the JSON error shape to every request whose `Host` (without
+its port, in any case) isn't in `backend.allowed-hosts`, on every path and method, before Spring MVC sees it. It
+stops DNS rebinding: a hostile page whose own name resolves to this machine is same-origin to the browser, but its
+requests carry its name. Behind a proxy or on a public name, set `BACKEND_ALLOWED_HOSTS` to the names clients use.
 
 ## Rules the architecture test enforces
 

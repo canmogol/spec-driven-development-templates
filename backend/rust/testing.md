@@ -4,9 +4,10 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (backend) | Settings and their limits, the greeting rule | `backend/src/` (`#[cfg(test)]`) | CI `backend`, every PR |
+| Unit (backend) | Settings and their limits (set and empty is refused), `ALLOWED_HOSTS` and its default from `HOST`, the greeting rule, the write deadline on a connection | `backend/src/` (`#[cfg(test)]`) | CI `backend`, every PR |
 | Property (backend) | The greeting rule on generated strings (proptest; failures kept in `proptest-regressions/`) | `backend/src/lib.rs` | CI `backend`, every PR |
-| HTTP (backend) | `GET /health` and `GET /api/hello` through the router, and once through a real socket | `backend/tests/http.rs` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through the router, and once through a real socket; 421 for a `Host` not allowed, on every path and method | `backend/tests/http.rs` | CI `backend`, every PR |
+| Server limits (backend) | Through the real server: a slow request, a slow answer and an idle connection are cut off | `backend/tests/http.rs` | CI `backend`, every PR |
 | Mutation (backend) | cargo-mutants on `src/` (but `main.rs`); fails on a missed mutant | `.github/workflows/backend-nightly.yml` | Nightly |
 
 ## Checks

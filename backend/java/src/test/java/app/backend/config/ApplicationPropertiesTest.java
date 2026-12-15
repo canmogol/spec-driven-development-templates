@@ -31,4 +31,13 @@ class ApplicationPropertiesTest {
     assertThat(properties.getProperty("server.max-http-request-header-size")).isEqualTo("16KB");
     assertThat(properties.getProperty("server.port")).isEqualTo("${PORT:8080}");
   }
+
+  @Test
+  void takesTomcatsTimeoutsFromTheRangeCheckedSettings() throws IOException {
+    Properties properties = load();
+    assertThat(properties.getProperty("server.tomcat.connection-timeout"))
+        .isEqualTo("${backend.connection-timeout-seconds}s");
+    assertThat(properties.getProperty("server.tomcat.keep-alive-timeout"))
+        .isEqualTo("${backend.idle-timeout-seconds}s");
+  }
 }

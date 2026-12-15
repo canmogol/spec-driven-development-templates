@@ -28,13 +28,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           api.New(cfg.MaxNameLength),
-		ReadHeaderTimeout: cfg.ReadTimeout,
-		ReadTimeout:       cfg.ReadTimeout,
-		MaxHeaderBytes:    16 << 10,
-	}
+	server := newServer(cfg, api.New(api.Options{MaxNameLength: cfg.MaxNameLength, AllowedHosts: cfg.AllowedHosts}))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
@@ -45,9 +39,26 @@ func run(logger *slog.Logger) error {
 			logger.Error("shutdown", "error", err)
 		}
 	}()
-	logger.Info("listening", "addr", cfg.Addr)
+	logger.Info("listening", "addr", cfg.Addr, "allowedHosts", cfg.AllowedHosts)
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// maxHeaderBytes bounds a request's headers (431 past it).
+const maxHeaderBytes = 16 << 10
+
+// newServer is the HTTP server with every limit from the settings: reading a request, writing its answer, an idle
+// connection and the size of the headers are each bounded.
+func newServer(cfg config.Config, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.ReadTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+	}
 }

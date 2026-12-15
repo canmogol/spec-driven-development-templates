@@ -1,12 +1,15 @@
 // Package api is the HTTP API: GET /health and GET /api/hello?name=X, every answer JSON, errors included. A route
 // answers a method it doesn't take with 405 and Allow, an unknown path is 404, and a path that isn't in clean form
-// (/api//hello, /api/./hello) is 404 too, where http.ServeMux would answer in plain text or redirect.
+// (/api//hello, /api/./hello) is 404 too, where http.ServeMux would answer in plain text or redirect. A request whose
+// Host isn't allowed gets 421 before any of that.
 package api
 
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"net/netip"
 	"path"
 	"strings"
 	"unicode"
@@ -30,8 +33,18 @@ func Greeting(name string, maxLength int) (string, error) {
 	return "Hello, " + name + "!", nil
 }
 
+// Options are the settings the handler needs.
+type Options struct {
+	// MaxNameLength is the longest name /api/hello accepts (config.Config.MaxNameLength).
+	MaxNameLength int
+	// AllowedHosts are the names and addresses a request's Host may name (config.Config.AllowedHosts); none allows
+	// no request at all.
+	AllowedHosts []string
+}
+
 // New returns the API's handler. Add an endpoint as a route: mux.Handle(path, route{{method, handler}, ...}).
-func New(maxNameLength int) http.Handler {
+func New(o Options) http.Handler {
+	maxNameLength := o.MaxNameLength
 	mux := http.NewServeMux()
 	mux.Handle("/health", route{{http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
 		write(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -47,7 +60,42 @@ func New(maxNameLength int) http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "There is nothing at this path.")
 	})
-	return clean(mux)
+	hosts := map[string]bool{}
+	for _, h := range o.AllowedHosts {
+		hosts[hostName(h)] = true
+	}
+	return checkHost(hosts, clean(mux))
+}
+
+// checkHost answers 421 to a request whose Host isn't allowed, on every path and method and before anything else.
+// Against DNS rebinding: a hostile page whose own name resolves to this machine is same-origin to the browser, so
+// CORS can't stop it, but its requests carry its name, which isn't on the list.
+func checkHost(allowed map[string]bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h := hostName(r.Host); h == "" || !allowed[h] {
+			writeError(w, http.StatusMisdirectedRequest, "This server doesn't answer for that host name; see ALLOWED_HOSTS.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// hostName is a Host header's name or address without the port, in lower case, an IP address as netip prints it;
+// "" for an address with a zone, which no list holds.
+func hostName(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
+	}
+	host = strings.ToLower(host)
+	if addr, err := netip.ParseAddr(host); err == nil {
+		if addr.Zone() != "" {
+			return ""
+		}
+		return addr.String()
+	}
+	return host
 }
 
 // route sends a request to the handler for its method, or answers 405 with Allow, in JSON. Register paths with

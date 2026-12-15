@@ -3,7 +3,7 @@
 Decision log. Each entry records what was decided, why, and what was rejected.
 Status values: **Accepted**, **Proposed**, **Open**.
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ---
 
@@ -44,6 +44,8 @@ Last updated: 2026-12-14
 | D-031 | The source project is named once, as a link, in the inventory; its name never appears in the templates, and a CI check enforces it | Accepted |
 | D-032 | This repository's branch protection requires one check, `ci`, a job that needs every other CI job; a lint keeps its `needs:` complete | Accepted |
 | D-033 | The templates' `codeql` job runs full analysis on pull requests and uploads no database; the Maven wrapper's download is cached | Accepted |
+| D-034 | Every backend answers only requests whose `Host` is in `ALLOWED_HOSTS` (default the loopback names plus `HOST`); others get 421 in the stack's error shape, first | Accepted |
+| D-035 | Each backend bounds slow requests, slow answers and idle connections with range-checked timeouts, as far as its server offers them | Accepted |
 
 ---
 
@@ -510,6 +512,56 @@ repository's code scanning); `paths-ignore` for tests (a generated project's own
 
 ---
 
+## D-034 — The `Host` allow-list in every backend
+
+**Decision.** Every backend stack checks each request's `Host` header, port dropped, in lower case, an IPv6 address
+in brackets, against `ALLOWED_HOSTS` (Java: `backend.allowed-hosts`, `BACKEND_ALLOWED_HOSTS`, as its other
+settings). Unset, the list is `localhost`, `127.0.0.1`, `::1`, plus `HOST` unless `HOST` is every interface
+(`0.0.0.0`, `::`). A set value replaces it: 1 to 16 host names or IP addresses, comma-separated, without ports;
+`*`, `0.0.0.0`, `::`, ports, bad names and a set but empty value stop the server at start. Any other `Host`, or none,
+gets 421 Misdirected Request in the stack's JSON error shape (`{"error": "..."}`), on every path and method, before
+routing and before CORS if one is added: Go's outermost handler, Hono's first middleware, an axum `Router::layer`,
+Java's first servlet filter. `contract/examples/host-not-allowed.json` is replayed against every backend stack.
+TypeScript and Rust now refuse every setting that is set but empty, as Go does (D-027 counted them as telling the
+two apart; they took an empty value as unset).
+
+**Why.** A hostile page whose own name resolves to `127.0.0.1` (DNS rebinding) is same-origin to the browser, so
+neither the loopback default (D-019) nor CORS stops it; its requests carry its name, which isn't on the list. 421 says
+the server doesn't answer for that name.
+
+**Rejected.** 400 or 403 (they blame the request or the client, not the name); an `any` value (it would turn the check
+off); loopback names only (a server on a LAN address would refuse its own address); the framework's own host
+parsing (the four would differ on brackets, ports and case).
+
+**Source.** The To Do app's template feedback (item 45) and its D-014; spec 010. Amends D-027.
+
+---
+
+## D-035 — Server timeouts per backend
+
+**Decision.** Every limit is a setting with a default and a range, and each stack bounds what its server can:
+
+| Stack | Settings | What they bound |
+| --- | --- | --- |
+| Go | `READ_TIMEOUT_SECONDS` 10 (1–300), `WRITE_TIMEOUT_SECONDS` 10 (1–300), `IDLE_TIMEOUT_SECONDS` 60 (1–3600) | `http.Server`'s read, write (handling and answering) and idle timeouts, in `newServer` |
+| TypeScript | The same three | Node's `headersTimeout` and `requestTimeout`; the server `timeout` (no byte either way while a request is handled); `keepAliveTimeout` |
+| Rust | `READ_TIMEOUT_SECONDS` 10 (1–300), `WRITE_TIMEOUT_SECONDS` 10 (1–300) | hyper's header read timeout, which also times the wait for the next request; a deadline on handling (the connection closes with no answer); a write the client takes nothing of |
+| Java | `backend.connection-timeout-seconds` 10 (1–300), `backend.idle-timeout-seconds` 60 (1–3600) | Tomcat's connection timeout (each wait on the client, reading or writing) and keep-alive timeout |
+
+Each is tested through a real server: a request that never ends, an answer slower than the limit (not Java) and an
+idle connection are cut off. Each README says what its framework can't bound: no whole-request deadline in Tomcat,
+no body read timeout in the Rust sample.
+
+**Why.** Without them a client that sends slowly, reads slowly or keeps a connection idle holds it for ever (Rust
+had no timeouts at all; Node had no write bound). Settings with ranges can't be turned off.
+
+**Rejected.** One set of names with the same meaning in every stack (the servers differ: a Rust idle setting would
+never fire after its header timeout, and Tomcat has no separate write timeout); fixed values in code.
+
+**Source.** The To Do app's template feedback (item 44) and its D-015; spec 010.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -547,3 +599,5 @@ repository's code scanning); `paths-ignore` for tests (a generated project's own
 | Q31 | May the source project's name appear in the templates? | No; the inventory links it once | Sets the inventory and a lint check | D-031 |
 | Q32 | Which checks does this repository's branch protection require? | `ci` alone, a gate that needs every job; only listed jobs may be skipped | Sets `ci.yml`, `.github/required-checks` and a lint check | D-032 |
 | Q33 | Why did master's `codeql (backend/rust)` fail while PRs passed? | Diff-informed analysis hid two findings on PRs; full analysis in the templates' job, the finding fixed, no database upload | Sets the `codeql` job and the Rust test | D-033 |
+| Q34 | Which `Host` names does a backend answer, and how does it refuse others? | `ALLOWED_HOSTS`, default loopback plus `HOST`; 421 in the error shape, before routing, in every stack | DNS rebinding reaches a loopback backend | D-034 |
+| Q35 | Which server timeouts does each backend get? | Read, write and idle where the server has them; per-stack settings with ranges | Slow and idle clients | D-035 |
