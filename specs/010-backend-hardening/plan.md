@@ -44,7 +44,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-15
 - [x] Nightly mutation runs that the new code could break: cargo-mutants (Rust) and PIT (Java) locally
 - [x] The Go CLI against the Go backend (`smoke-backend.sh`)
 - [x] Both script test suites, the contract script tests, ruff, shellcheck, actionlint, action pins, inventory totals, specs
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 

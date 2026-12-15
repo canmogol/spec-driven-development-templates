@@ -20,7 +20,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T009 Every backend stack's checks and the repository's tests and lints, locally (AC-01 to AC-07, AC-09)
 
 ## Group 4 — Finish
-- [ ] T010 CI green (AC-01 to AC-09)
+- [x] T010 CI green (AC-01 to AC-09)
 
 ## Traceability
 
