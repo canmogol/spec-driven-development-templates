@@ -36,6 +36,6 @@ Spec: `../specs/001-process-core/`
 - [x] The setup lessons (the To Do app's template feedback, items 1 to 23) folded back into the templates (specs `../specs/005-follow-ups/`, `../specs/006-todo-lessons/`)
 - [x] The later lessons (the To Do app's template feedback, items 24 to 42) folded back into the templates, with checks of the parts together (spec `../specs/007-more-todo-lessons/`)
 - [x] The hardening lessons (the To Do app's template feedback, items 44 to 47) folded back into the templates: the `Host` check and server timeouts in every backend (spec `../specs/010-backend-hardening/`)
-- [ ] The last lesson (the To Do app's template feedback, item 43): a check that shows when a generated project's copied scripts are behind the templates' (out of scope for spec 010; needs a spec of its own)
+- [x] The last lesson (the To Do app's template feedback, item 43), a check that shows when a generated project's copies are behind the templates': not built; a project uses the templates only when it is generated (D-036)
 
 **Gate:** the To Do app reaches its first release through the spec flow alone.
