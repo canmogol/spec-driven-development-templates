@@ -81,9 +81,12 @@ func checkHost(allowed map[string]bool, next http.Handler) http.Handler {
 }
 
 // hostName is a Host header's name or address without the port, in lower case, an IP address as netip prints it;
-// "" for an address with a zone, which no list holds.
+// "" for a port that isn't digits or an address with a zone, which no list holds.
 func hostName(host string) string {
-	if h, _, err := net.SplitHostPort(host); err == nil {
+	if h, port, err := net.SplitHostPort(host); err == nil {
+		if strings.Trim(port, "0123456789") != "" {
+			return ""
+		}
 		host = h
 	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
 		host = host[1 : len(host)-1]

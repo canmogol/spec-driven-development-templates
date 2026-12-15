@@ -123,7 +123,7 @@ func TestHostHeader(t *testing.T) {
 	}
 	for _, host := range []string{"rebind.example.invalid", "rebind.example.invalid:" + port, "localhost.",
 		"127.0.0.2", "[::ffff:127.0.0.1]", "0.0.0.0", "[fe80::1%25lo]", "app.example.invalid.", "127.0.0.1.nip.io",
-		"localhost.rebind.example.invalid"} {
+		"localhost.rebind.example.invalid", "localhost:x"} {
 		for _, req := range [][2]string{{"GET", "/health"}, {"GET", "/api/hello?name=Ada"}, {"POST", "/api/hello"},
 			{"OPTIONS", "/health"}, {"GET", "/nothing"}, {"GET", "/api//hello"}} {
 			status, body := doHost(t, server, req[0], req[1], host)
