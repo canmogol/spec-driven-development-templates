@@ -4,8 +4,9 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (backend) | Settings and their limits (unset is the default, set and empty is refused), the greeting rule | `backend/internal/*/*_test.go` | CI `backend`, every PR |
-| HTTP (backend) | `GET /health` and `GET /api/hello` through a real server (`httptest`); every answer JSON: 405 with `Allow` for another method, 404 for an unknown or unclean path (`/api//hello`) | `backend/internal/api/api_test.go` | CI `backend`, every PR |
+| Unit (backend) | Settings and their limits (unset is the default, set and empty is refused), `ALLOWED_HOSTS` and its default from `HOST`, the greeting rule | `backend/internal/*/*_test.go` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through a real server (`httptest`); every answer JSON: 405 with `Allow` for another method, 404 for an unknown or unclean path (`/api//hello`), 421 for a `Host` not allowed, on every path and method | `backend/internal/api/api_test.go` | CI `backend`, every PR |
+| Server limits (backend) | Through a real server: a slow request, a slow answer and an idle connection are cut off; headers over 16 KB are 431 | `backend/cmd/server/main_test.go` | CI `backend`, every PR |
 | Fuzz seeds (backend) | `FuzzGreeting`'s seeds and `testdata/fuzz/` findings, replayed by `go test` | `backend/internal/api/` | CI `backend`, every PR |
 | Fuzzing (backend) | Every `FuzzXxx` for 3 minutes | `.github/workflows/backend-nightly.yml` | Nightly |
 | Architecture (backend) | `os/exec`, `os.Getenv` and outbound `net/http` or `net.Dial` only in their own packages; layering bans (`internal/config` imports no `net/http`); a test per rule kind that proves it fires | `backend/internal/archtest/` | CI `backend`, every PR |

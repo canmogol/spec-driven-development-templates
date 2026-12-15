@@ -3,9 +3,12 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
-const NODE_ENTRY = ["src/node.ts"];
+const NODE_ENTRY = ["src/node.ts", "src/node-server.ts"];
 const NODE_GLOBALS = ["process", "Buffer", "require", "__dirname", "__filename", "global", "setImmediate"].map(
-  (name) => ({ name, message: "Node globals only in src/node.ts; read settings through loadConfig(env)." }),
+  (name) => ({
+    name,
+    message: "Node globals only in src/node.ts and src/node-server.ts; read settings through loadConfig(env).",
+  }),
 );
 const NO_FETCH = { name: "fetch", message: "Outbound HTTP goes through one module (src/outbound/); add it there." };
 
@@ -30,12 +33,15 @@ export default tseslint.config(
           patterns: [
             {
               regex: "^node:",
-              message: "Node modules only in src/node.ts: the app must run on Workers and Lambda@Edge.",
+              message: "Node modules only in the Node entry files: the app must run on Workers and Lambda@Edge.",
             },
-            { regex: "^@hono/node-server", message: "The Node adapter only in src/node.ts." },
+            { regex: "^@hono/node-server", message: "The Node adapter only in src/node-server.ts." },
           ],
           paths: ["fs", "path", "os", "http", "https", "net", "child_process", "process", "crypto", "buffer"].map(
-            (name) => ({ name, message: "Node modules only in src/node.ts: the app must run on other runtimes too." }),
+            (name) => ({
+              name,
+              message: "Node modules only in the Node entry files: the app must run on other runtimes too.",
+            }),
           ),
         },
       ],

@@ -12,17 +12,17 @@ development over 157 specs), sorted by where it belongs in these templates.
 | stack | One language or toolchain | `TYPE/STACK/` |
 | Source-only | Doesn't transfer; the reason is given | — |
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Totals
 
 | Bucket | Items |
 | --- | --- |
-| common | 112 |
-| type | 47 |
-| stack | 67 |
+| common | 113 |
+| type | 49 |
+| stack | 73 |
 | Source-only | 25 |
-| **All** | **251** |
+| **All** | **260** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -363,3 +363,19 @@ New items from the To Do app's template feedback (items 24 to 42), each triaged 
 | Item | Bucket | Where it goes, or why not |
 | --- | --- | --- |
 | The Maven release the wrapper downloads cached in CI, keyed on `maven-wrapper.properties`; four tries with back-off | stack: java | Done: Java's `backend-setup`, the Java CLI's `cli-setup`, their check scripts (D-033) |
+
+## 16. Backend hardening (spec 010)
+
+New items from the To Do app's template feedback (items 43 to 47), each triaged in `../specs/010-backend-hardening/spec.md`.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| A `Host` allow-list in every backend (`ALLOWED_HOSTS`, loopback names plus `HOST`), 421 in the error shape before routing | type: backend | Done: each backend stack, `combined/contract/contract/examples/host-not-allowed.json` (D-034) |
+| Write and idle timeouts as Go settings, set in `newServer`, tested through a real server | stack: go | Done: `backend/go/internal/config/`, `backend/go/cmd/server/` (D-035) |
+| Read, write and idle timeouts on the Node server | stack: typescript | Done: `backend/typescript/src/node-server.ts` (D-035) |
+| Header read, handling and write deadlines on a hyper server, since `axum::serve` has none | stack: rust | Done: `backend/rust/src/server.rs` (D-035) |
+| Tomcat's connection and keep-alive timeouts from range-checked settings | stack: java | Done: `backend/java/src/main/resources/application.properties`, `BackendProperties` (D-035) |
+| Set but empty settings refused in TypeScript and Rust, as in Go | type: backend | Done: `backend/typescript/src/config.ts`, `backend/rust/src/config.rs` (D-034) |
+| A note on persisting in Go: a save hook, the file in a package of its own | stack: go | Done: `backend/go/README.md`, Persisting |
+| The Go backend's default host and port as constants for other parts' tests | stack: go | Done: `backend/go/internal/config/config.go` |
+| A check that lists a generated project's common files older than the templates' | common | Left out: it needs a version stamp or manifest per project and a way to fetch the current files; a spec of its own |

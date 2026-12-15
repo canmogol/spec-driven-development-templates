@@ -1,0 +1,149 @@
+{
+  "description": "A request whose Host isn't allowed (ALLOWED_HOSTS: by default localhost, 127.0.0.1, ::1 and HOST) gets 421 in the error shape, on every path and method, before routing: against DNS rebinding. Loopback names, with or without a port, are answered.",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "Host": "localhost:8080"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "Host": "[::1]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "Host": "rebind.example.invalid"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "Host": "rebind.example.invalid:8080"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "Host": "LOCALHOST.rebind.example.invalid"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/api/hello?name=Ada",
+        "headers": {
+          "Host": "rebind.example.invalid"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/health",
+        "headers": {
+          "Host": "rebind.example.invalid"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/nothing",
+        "headers": {
+          "Host": "rebind.example.invalid"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "$any"
+        }
+      }
+    }
+  ]
+}

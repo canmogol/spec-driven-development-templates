@@ -4,9 +4,10 @@
 
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
-| Unit (backend) | The greeting rule, the settings and their limits (JUnit 5, AssertJ) | `backend/src/test/java/` | CI `backend`, every PR |
+| Unit (backend) | The greeting rule, the settings and their limits, `backend.allowed-hosts` as Spring binds it and its default from `HOST`, the `Host` forms (JUnit 5, AssertJ) | `backend/src/test/java/` | CI `backend`, every PR |
 | Property (backend) | The greeting rule on 2,000 seeded random strings; the seed is in the failure message (`-Dproperty.seed=N` replays it) | `backend/src/test/java/app/backend/api/GreetingTest.java` | CI `backend`, every PR |
-| HTTP (backend) | `GET /health` and `GET /api/hello` through the real server on a random port | `backend/src/test/java/app/backend/api/HelloControllerTest.java` | CI `backend`, every PR |
+| HTTP (backend) | `GET /health` and `GET /api/hello` through the real server on a random port; 421 for a `Host` not allowed, on every path and method | `backend/src/test/java/app/backend/api/HelloControllerTest.java`, `HostCheckTest.java` | CI `backend`, every PR |
+| Server limits (backend) | Through the real server with 1-second limits: a slow request and an idle connection are cut off | `backend/src/test/java/app/backend/api/ServerLimitsTest.java` | CI `backend`, every PR |
 | Architecture (backend) | ArchUnit: `System.getenv`, `ProcessBuilder` and outbound clients only in their own packages | `backend/src/test/java/app/backend/ArchitectureTest.java` | CI `backend`, every PR |
 | Mutation (backend) | PIT on `app.backend.api` and `app.backend.config`; fails below `mutationThreshold` (70) | `backend/pom.xml`, profile `mutation` | Nightly |
 

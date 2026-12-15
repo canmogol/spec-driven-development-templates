@@ -29,6 +29,8 @@ From the inventory's **type: backend** rows (`../docs/inventory.md`).
 | An architecture rule: environment, processes and outbound network each in one module | ArchUnit, a Go AST test, ESLint, clippy |
 | `check.sh`: format, lint, types or `-Werror`, tests, build, as CI runs them | `backend/STACK/check.sh` |
 | Listens on `127.0.0.1:8080` unless `HOST` (an IP address, range-checked) and `PORT` say otherwise | Each stack's settings and their tests |
+| A `Host` allow-list (`ALLOWED_HOSTS`, loopback names plus `HOST` by default): 421 in the JSON error shape before routing (spec 010) | Each stack's source, its tests, `contract/examples/host-not-allowed.json` |
+| Read, write and idle timeouts from configuration with ranges, as far as the framework offers them (spec 010) | Each stack's README, Settings |
 | Threat model and tech stack rows (`threat-model.md`, `tech-stack.md`) | Merged into the project's docs |
 | `backend` CI job (a required check), `backend nightly` (vulnerabilities, fuzz or mutation), `backend codeql` | `backend/STACK/.github/workflows/` |
 | Dependabot entry, testing rows | `backend/STACK/.github/dependabot.yml`, `backend/STACK/testing.md` |
