@@ -46,6 +46,7 @@ Last updated: 2026-12-15
 | D-033 | The templates' `codeql` job runs full analysis on pull requests and uploads no database; the Maven wrapper's download is cached | Accepted |
 | D-034 | Every backend answers only requests whose `Host` is in `ALLOWED_HOSTS` (default the loopback names plus `HOST`); others get 421 in the stack's error shape, first | Accepted |
 | D-035 | Each backend bounds slow requests, slow answers and idle connections with range-checked timeouts, as far as its server offers them | Accepted |
+| D-036 | A generated project uses the templates only when it is generated; nothing tracks or reports later template changes | Accepted |
 
 ---
 
@@ -562,6 +563,24 @@ never fire after its header timeout, and Tomcat has no separate write timeout); 
 
 ---
 
+## D-036 — Templates are used only at generation
+
+**Decision.** A project uses the templates once, when `new-project.sh` generates it. After that the project owns
+every file it was given. The generator records nothing about the templates in the project, and no check compares a
+project with later templates.
+
+**Why.** A drift check needs a manifest in every project, a way to fetch and regenerate the templates and a report
+to keep quiet; that is more machinery than the rare template fix is worth. A project that wants a later fix copies
+it by hand.
+
+**Rejected.** A manifest with a check that regenerates the project from the templates' current commit and lists
+the files that are behind; a version stamp in each common script; a job that opens pull requests with the
+templates' changes.
+
+**Source.** The To Do app's template feedback (item 43); the user, 2026-12-15.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -601,3 +620,4 @@ never fire after its header timeout, and Tomcat has no separate write timeout); 
 | Q33 | Why did master's `codeql (backend/rust)` fail while PRs passed? | Diff-informed analysis hid two findings on PRs; full analysis in the templates' job, the finding fixed, no database upload | Sets the `codeql` job and the Rust test | D-033 |
 | Q34 | Which `Host` names does a backend answer, and how does it refuse others? | `ALLOWED_HOSTS`, default loopback plus `HOST`; 421 in the error shape, before routing, in every stack | DNS rebinding reaches a loopback backend | D-034 |
 | Q35 | Which server timeouts does each backend get? | Read, write and idle where the server has them; per-stack settings with ranges | Slow and idle clients | D-035 |
+| Q36 | Should a generated project learn when the templates change files it copied? | No; the templates are used only at generation | Item 43 asked for a drift check | D-036 |
