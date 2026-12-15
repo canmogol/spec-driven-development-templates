@@ -32,10 +32,10 @@ Spec: `../specs/001-process-core/`
 
 ## Phase 3 — First real use
 
-- [ ] A To Do app with `backend/`, `frontend/` and `cli/` in one repository, generated from these templates
+- [x] A To Do app with `backend/`, `frontend/` and `cli/` in one repository, generated from these templates ([canmogol/todo-app](https://github.com/canmogol/todo-app), released as v0.1.0)
 - [x] The setup lessons (the To Do app's template feedback, items 1 to 23) folded back into the templates (specs `../specs/005-follow-ups/`, `../specs/006-todo-lessons/`)
 - [x] The later lessons (the To Do app's template feedback, items 24 to 42) folded back into the templates, with checks of the parts together (spec `../specs/007-more-todo-lessons/`)
-- [x] The hardening lessons (the To Do app's template feedback, items 43 to 47) folded back into the templates: the `Host` check and server timeouts in every backend (spec `../specs/010-backend-hardening/`)
-- [ ] Lessons from it folded back into the templates
+- [x] The hardening lessons (the To Do app's template feedback, items 44 to 47) folded back into the templates: the `Host` check and server timeouts in every backend (spec `../specs/010-backend-hardening/`)
+- [ ] The last lesson (the To Do app's template feedback, item 43): a check that shows when a generated project's copied scripts are behind the templates' (out of scope for spec 010; needs a spec of its own)
 
 **Gate:** the To Do app reaches its first release through the spec flow alone.
