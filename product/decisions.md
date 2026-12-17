@@ -3,7 +3,7 @@
 Decision log. Each entry records what was decided, why, and what was rejected.
 Status values: **Accepted**, **Proposed**, **Open**.
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 
 ---
 
@@ -47,6 +47,7 @@ Last updated: 2026-12-15
 | D-034 | Every backend answers only requests whose `Host` is in `ALLOWED_HOSTS` (default the loopback names plus `HOST`); others get 421 in the stack's error shape, first | Accepted |
 | D-035 | Each backend bounds slow requests, slow answers and idle connections with range-checked timeouts, as far as its server offers them | Accepted |
 | D-036 | A generated project uses the templates only when it is generated; nothing tracks or reports later template changes | Accepted |
+| D-037 | A code pull request can't merge until its description records an independent review with every finding answered; a CI check enforces it | Accepted |
 
 ---
 
@@ -581,6 +582,23 @@ templates' changes.
 
 ---
 
+## D-037 — An independent review gates every code pull request
+
+**Decision.** Every pull request that changes more than docs gets a review by an agent or person that didn't write it,
+at a depth set by the risk of what it touches (`docs/review.md`). The pull request's description records the commit
+and depth reviewed and each finding with its status. `scripts/guard.py check-review` runs in CI and fails a code pull
+request until that record is there with every finding fixed or answered; editing the description reruns it. This holds
+for `merge: agent` and `merge: person` alike. Findings stay in the description, never as review comments.
+
+**Why.** In the source project an independent review found real bugs that the author's tests passed, and a gate a tool
+checks holds where a written rule gets skipped.
+
+**Rejected.** A written rule with no check; a check that only warns; review comments on the pull request.
+
+**Source.** Spec 011; the source project's adversarial review; the user, 2026-12-17.
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -621,3 +639,4 @@ templates' changes.
 | Q34 | Which `Host` names does a backend answer, and how does it refuse others? | `ALLOWED_HOSTS`, default loopback plus `HOST`; 421 in the error shape, before routing, in every stack | DNS rebinding reaches a loopback backend | D-034 |
 | Q35 | Which server timeouts does each backend get? | Read, write and idle where the server has them; per-stack settings with ranges | Slow and idle clients | D-035 |
 | Q36 | Should a generated project learn when the templates change files it copied? | No; the templates are used only at generation | Item 43 asked for a drift check | D-036 |
+| Q37 | Should a code pull request fail CI until its review is recorded? | Yes; `check-review` fails it until the description records a finished review | Spec 011, the source project's review gate | D-037 |
