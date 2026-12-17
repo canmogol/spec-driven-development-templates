@@ -67,4 +67,4 @@ set to retry, and guidance on when each kind of test is worth adding.
 
 ## Open questions
 
-- None left open: the user agreed the four items on 2026-12-17.
+- None left open: the user agreed the four items on 2026-12-17 and confirmed the review check as a CI gate (D-037).
