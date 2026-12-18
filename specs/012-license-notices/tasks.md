@@ -20,7 +20,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T009 [P] Frontend: the Vite plugin, `check-dist` and a browser check serve `/third-party-notices.md` with its linked files (AC-04)
 
 ## Group 4 — Docs and finish
-- [ ] T010 Stack READMEs, `common/CONTRIBUTING.md`, the testing and tech-stack fragments, this repository's `CONTRIBUTING.md` and `AGENTS.md`, roadmap (AC-05)
+- [x] T010 Stack READMEs, `common/CONTRIBUTING.md`, the testing and tech-stack fragments, this repository's `CONTRIBUTING.md` and `AGENTS.md`, roadmap (AC-05)
 - [ ] T011 Every script test, lint, generated project and stack check that has its toolchain here (AC-01 to AC-05)
 - [ ] T012 CI green (AC-01 to AC-05)
 

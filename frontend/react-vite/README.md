@@ -73,6 +73,22 @@ about a minute to every run, for a page with no engine-specific code. Check them
 69 kB (React and ReactDOM about 60 kB), which leaves about 30 kB for the app's own code; the job summary shows the
 sizes. Raise `BUDGET` only in a spec that needs it, with the reason in its plan.
 
+## Third-party notices
+
+`THIRD-PARTY-NOTICES.md` lists every third-party package in the bundle, with the helpers Vite and Rolldown write into
+it, with its version, license and copyright, and carries each NOTICE file whole; `third-party-licenses/` holds the
+packages' other license files and the text of each license used. Both are written from `package-lock.json` (no dev
+packages) and `node_modules/` by `scripts/third_party_notices.py` (settings: `third-party-notices.json`); `check.sh`
+fails when they differ from it or a license isn't allowed.
+
+1. After a dependency change: `npm ci` in `frontend/`, then, from the project's top folder,
+   `python3 -I scripts/third_party_notices.py update frontend`; commit both with the change.
+2. A license the check refuses: read the package's license. If it may ship, add an exception for the package in
+   `third-party-notices.json` with `license` (as the check names it), `allow` and `why`; a license every part may use
+   goes in `config/license-allowlist.json`. Otherwise drop or replace the dependency.
+3. The build copies both into the bundle (`scripts/notices.ts`): the page's origin serves `/third-party-notices.md` and
+   the files it links; `npm run check:dist` and a browser check fail without them.
+
 ## Remove the sample
 
 The sample is the API status page: one button that calls `GET /health`. Replace it with the first real page and

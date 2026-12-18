@@ -68,6 +68,22 @@ sh install.sh --require-attestation
 `install.sh` checks the archive's SHA-256 and, with `gh` logged in, its build provenance attestation; see
 `cli/docs/releasing.md`.
 
+## Third-party notices
+
+`THIRD-PARTY-NOTICES.md` lists every third-party jar Native Image compiles in, with Native Image's own runtime (GFTC),
+with its version, license and copyright, and carries each NOTICE file whole; `third-party-licenses/` holds the packages'
+other license files and the text of each license used. Both are written from `./mvnw dependency:list` (runtime scope) by
+`scripts/third_party_notices.py` (settings: `third-party-notices.json`); `check.sh` fails when they differ from it or a
+license isn't allowed.
+
+1. After a dependency change, from the project's top folder: `python3 -I scripts/third_party_notices.py update cli`, and
+   commit both with the change.
+2. A license the check refuses: read the package's license. If it may ship, add an exception for the package in
+   `third-party-notices.json` with `license` (as the check names it), `allow` and `why`; a license every part may use
+   goes in `config/license-allowlist.json`. Otherwise drop or replace the dependency.
+3. Every release archive carries them, and `install.sh` puts them in `share/doc/{{CLI_NAME}}` beside the binary's folder
+   (`cli/docs/releasing.md`).
+
 ## Remove the sample
 
 The sample is the `hello` command. Once the first real command exists, remove it from these places (a test in

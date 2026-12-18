@@ -20,6 +20,7 @@ From the inventory's **type: frontend** rows (`../docs/inventory.md`).
 | Works with the backend out of the box: same-origin calls, the dev and preview servers proxy `/health` and `/api` to `127.0.0.1:8080` | A browser check through the proxy; the templates' `fullstack` CI job |
 | One check script, `frontend/check.sh`, that the CI job calls | CI frontend job |
 | The `frontend` CI job is a required check (`.github/required-checks`, `scripts/protect_branch.py`) | `check_required_checks.py` |
+| License notices of every package in the bundle, served with it at `/third-party-notices.md` | `scripts/third_party_notices.py check frontend` in `check.sh`; the dist check and a browser check |
 
 ## Stacks
 
