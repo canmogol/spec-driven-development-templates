@@ -3,6 +3,9 @@
  * `python3 -I scripts/third_party_notices.py update frontend` at the project's top, is served at
  * /third-party-notices.md, and every file of third-party-licenses/ at the same path, so the notices' links work from
  * the page's origin. vite.config.ts adds them to the build; check-dist.ts checks each link has its file.
+ *
+ * The list comes from package-lock.json (every package that isn't dev), so the build also checks the other way: a
+ * module of the bundle from a package with no row (one installed with -D but imported by the page) fails the build.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
@@ -35,13 +38,41 @@ export function noticeFiles(root: string): Map<string, Buffer> {
   return files;
 }
 
-/** Adds the notice files to the build, at their paths in dist. */
+/** The packages the given module ids come from: the name after the last node_modules/, with its scope. */
+export function bundledPackages(ids: Iterable<string>): string[] {
+  const names = new Set<string>();
+  for (const id of ids) {
+    const path = id.split("\\").join("/");
+    const at = path.lastIndexOf("/node_modules/");
+    if (at < 0) continue;
+    const parts = path.slice(at + "/node_modules/".length).split("/");
+    const name = parts[0]?.startsWith("@") === true ? `${parts[0]}/${parts[1] ?? ""}` : (parts[0] ?? "");
+    if (name !== "") names.add(name);
+  }
+  return [...names].sort();
+}
+
+/** The bundled packages with no row (`` | `name` | ``) in the notices. */
+export function unlistedPackages(ids: Iterable<string>, markdown: string): string[] {
+  const rows = new Set([...markdown.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1] ?? ""));
+  return bundledPackages(ids).filter((name) => !rows.has(name));
+}
+
+/** Adds the notice files to the build, at their paths in dist, and fails it for a bundled package with no row. */
 export function noticesPlugin(root: string): Plugin {
   return {
     name: "third-party-notices",
     apply: "build",
     generateBundle() {
-      for (const [fileName, source] of noticeFiles(root)) this.emitFile({ type: "asset", fileName, source });
+      const files = noticeFiles(root);
+      const missing = unlistedPackages(this.getModuleIds(), files.get(NOTICES_PATH)?.toString() ?? "");
+      if (missing.length > 0) {
+        this.error(
+          `the bundle has code from ${missing.join(", ")}, which ${NOTICES_FILE} doesn't list: move them to ` +
+            "dependencies in package.json, then run python3 -I scripts/third_party_notices.py update frontend",
+        );
+      }
+      for (const [fileName, source] of files) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }
