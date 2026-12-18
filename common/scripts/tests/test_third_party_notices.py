@@ -297,8 +297,16 @@ class BuildTest(unittest.TestCase):
         self.assertIn("Copyright 2020 A \\| B &lt;Ab@example.invalid&gt;", md)
 
     def test_copies_that_differ_only_in_case_fail(self):
-        with self.assertRaisesRegex(tpn.NoticeError, "two files would be copied"):
+        with self.assertRaisesRegex(tpn.NoticeError, "differ only in case"):
             build([pkg("lib", files={"LICENSE": MIT, "license": MIT})])
+
+    def test_a_file_and_a_folder_that_differ_only_in_case_fail(self):
+        # T11: on macOS, LICENSE (a file) and license/ (a folder) are one name.
+        for files in ({"META-INF/LICENSE": MIT, "META-INF/license/extra.txt": MIT},
+                      {"META-INF/license/extra.txt": MIT, "META-INF/LICENSE": MIT},
+                      {"META-INF/a/LICENSE": MIT, "META-INF/A/NOTES.txt": MIT}):
+            with self.subTest(sorted(files)), self.assertRaisesRegex(tpn.NoticeError, "differ only in case"):
+                build([pkg("g:a", files=files, notices=tpn.JAR_NOTICE)])
 
     def test_a_name_cannot_leave_the_folder(self):
         _, files = build([pkg("../../etc", files={"LICENSE": MIT})])
@@ -445,6 +453,21 @@ def tool(name):
     return unittest.skipUnless(shutil.which(name), f"{name} isn't installed")
 
 
+class EnvironmentTest(unittest.TestCase):
+    """T12: the tools run with settings that pick the packages, never the caller's."""
+
+    def test_go_and_cargo_drop_the_settings_that_change_the_list(self):
+        env = {"GOFLAGS": "-tags=extra", "GOWORK": "/elsewhere/go.work", "PATH": "/bin", "CARGO_HOME": "/c",
+               "CARGO_BUILD_TARGET": "wasm32-unknown-unknown", "CARGO_FEATURES": "x", "RUSTFLAGS": "--cfg x",
+               "CARGO_NET_OFFLINE": "true", "MAVEN_ARGS": "-Pextra"}
+        go = tpn.go_env(env, "linux", "arm64")
+        self.assertEqual(("-mod=readonly", "off", "linux", "arm64", "0"),
+                         (go["GOFLAGS"], go["GOWORK"], go["GOOS"], go["GOARCH"], go["CGO_ENABLED"]))
+        cargo = tpn.cargo_env(env)
+        self.assertEqual({"PATH": "/bin", "CARGO_HOME": "/c", "CARGO_NET_OFFLINE": "true", "GOFLAGS": "-tags=extra",
+                          "GOWORK": "/elsewhere/go.work", "MAVEN_ARGS": "-Pextra"}, cargo)
+
+
 class NpmReaderTest(unittest.TestCase):
     def tree(self, root, packages):
         lock = {"name": "app", "lockfileVersion": 3, "packages": {"": {"name": "app"}}}
@@ -470,9 +493,11 @@ class NpmReaderTest(unittest.TestCase):
                 "node_modules/local": {"version": "0.0.0", "link": True},
             })
             pkgs = tpn.read_npm(app, {})
-            self.assertEqual([("@scope/kit", "2.0.0", "(MIT OR Zlib)"), ("inner", "0.1.0", "ISC"),
-                              ("react", "19.0.0", "MIT")], [(p["ident"], p["version"], p["declared"]) for p in pkgs])
-            self.assertEqual("Ada", pkgs[1]["holder"])
+            # T9: `npm ci --omit=dev` keeps a devOptional package, so it ships.
+            self.assertEqual([("@scope/kit", "2.0.0", "(MIT OR Zlib)"), ("fsevents", "2.0.0", "MIT"),
+                              ("inner", "0.1.0", "ISC"), ("react", "19.0.0", "MIT")],
+                             [(p["ident"], p["version"], p["declared"]) for p in pkgs])
+            self.assertEqual("Ada", pkgs[2]["holder"])
             _, files = tpn.build("frontend", pkgs, {}, ALLOWED | {"ISC"}, TEXTS)
             self.assertIn("third-party-licenses/@scope/kit@2.0.0/LICENSE", files)
 
@@ -554,6 +579,14 @@ class GoReaderTest(unittest.TestCase):
         exc = {"exceptions": {"example.com/odd": {"license": "MIT", "why": "the author relicensed it, see x",
                                                   "sha256": tpn.files_sha256(pkgs[0]["files"])}}}
         self.assertIn("| `example.com/odd` | v1.0.0 | MIT |", tpn.build("cli", pkgs, exc, ALLOWED, TEXTS)[0])
+
+    def test_a_parent_go_work_does_not_hide_a_module(self):
+        # T12: a go.work above the part made the module a workspace module, so it got no row.
+        self.module("example.com/mit", "v1.0.0", {"LICENSE": MIT, "mit.go": "package mit\n"})
+        app = self.app(["example.com/mit"])
+        write_tree(self.root, {"lib/go.mod": "module example.com/mit\n\ngo 1.21\n", "lib/mit.go": "package mit\n",
+                               "go.work": "go 1.21\n\nuse (\n\t./app\n\t./lib\n)\n"})
+        self.assertEqual(["example.com/mit"], [p["ident"] for p in tpn.read_go(app, {}, TEXTS)])
 
     def test_a_new_dependency_changes_the_output(self):
         self.module("example.com/mit", "v1.0.0", {"LICENSE": MIT, "mit.go": "package mit\n"})

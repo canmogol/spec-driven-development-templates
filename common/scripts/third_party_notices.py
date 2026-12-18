@@ -22,7 +22,7 @@ What each ecosystem reads:
   folder that is missing; the license from a known-text match of the module's LICENSE file.
 - cargo: `cargo metadata --format-version 1 --locked --filter-platform TARGET` for each target; normal
   dependencies only, proc-macros not followed; the `license` field (SPDX).
-- npm: `package-lock.json`, packages not marked `dev` or `devOptional`, read from `node_modules/`; the `license`
+- npm: `package-lock.json`, packages not marked `dev`, read from `node_modules/`; the `license`
   field of each package's package.json.
 
 `third-party-notices.json` keys: `ecosystem`; `main` (go: the main package); `targets` (go: GOOS/GOARCH; cargo:
@@ -584,20 +584,29 @@ def go_modules(listing):
     return mods
 
 
+def go_env(environ, goos, goarch):
+    """Go's settings for the list: the target, no cgo, the module's own go.mod (no go.work above it) and none of the
+    caller's GOFLAGS (tags or -mod=mod would change what is listed)."""
+    env = dict(environ, GOWORK="off", GOFLAGS="-mod=readonly", CGO_ENABLED="0")
+    if goos:
+        env.update(GOOS=goos, GOARCH=goarch)
+    return env
+
+
 def read_go(part_dir, settings, texts_dir):
     main = settings.get("main", ".")
     targets = settings.get("targets") or ["linux/amd64"]
     mods = {}
     for target in targets:
         goos, _, goarch = target.partition("/")
-        flags = f"{os.environ.get('GOFLAGS', '')} -mod=readonly".strip()
-        env = dict(os.environ, GOOS=goos, GOARCH=goarch, CGO_ENABLED="0", GOFLAGS=flags)
+        env = go_env(os.environ, goos, goarch)
         mods.update(go_modules(run(["go", "list", "-deps", "-json=ImportPath,Standard,Module", main],
                                    part_dir, env)))
     pkgs = []
     for (path, version), folder in sorted(mods.items()):
         if not folder or not os.path.isdir(folder):
-            info = json.loads(run(["go", "mod", "download", "-json", f"{path}@{version}"], part_dir))
+            info = json.loads(run(["go", "mod", "download", "-json", f"{path}@{version}"], part_dir,
+                                  go_env(os.environ, "", "")))
             folder = info.get("Dir", "")
         files = package_files(folder)
         ids, unknown = [], ""
@@ -642,6 +651,16 @@ def cargo_shipped(meta):
     return [pkgs[i] for i in seen]
 
 
+# Cargo's settings that only say where things are or how to fetch them; any other CARGO_* (build target, features,
+# resolver) and the Rust flags, which can change cfg, are left out.
+CARGO_KEEP = re.compile(r"^CARGO_(?:HOME|NET_.*|HTTP_.*|REGISTRIES_.*|REGISTRY_.*)$")
+
+
+def cargo_env(environ):
+    return {k: v for k, v in environ.items()
+            if not (k.startswith("CARGO_") and not CARGO_KEEP.match(k)) and k not in ("RUSTFLAGS", "RUSTC_WRAPPER")}
+
+
 def read_cargo(part_dir, settings):
     targets = settings.get("targets") or [None]
     found = {}
@@ -649,7 +668,7 @@ def read_cargo(part_dir, settings):
         cmd = ["cargo", "metadata", "--format-version", "1", "--locked"]
         if target:
             cmd += ["--filter-platform", target]
-        for p in cargo_shipped(json.loads(run(cmd, part_dir))):
+        for p in cargo_shipped(json.loads(run(cmd, part_dir, cargo_env(os.environ)))):
             found[(p["name"], p["version"])] = p
     pkgs = []
     for (name, version), p in sorted(found.items()):
@@ -692,7 +711,8 @@ def read_npm(part_dir, settings):
         raise NoticeError(f"{lock_path} has no packages (lockfileVersion 2 or newer is needed)")
     found = {}
     for key, entry in lock["packages"].items():
-        if not key or entry.get("dev") or entry.get("devOptional") or entry.get("link") or "node_modules/" not in key:
+        # devOptional packages stay with `npm ci --omit=dev`, so they ship; only `dev` ones don't.
+        if not key or entry.get("dev") or entry.get("link") or "node_modules/" not in key:
             continue
         name = key.rsplit("node_modules/", 1)[1]
         folder = os.path.join(part_dir, *key.split("/"))
@@ -815,11 +835,18 @@ def build(part, pkgs, settings, allowed, texts_dir):
                           f"{', '.join(sorted(unused))}; remove them")
     rows, notices, bundled, used, files = [], [], [], set(), {}
 
+    names = {}  # every path and folder written, case folded, to its spelling and whether it is a folder
+
     def add_file(rel, data):
-        clash = next((p for p in files if p.casefold() == rel.casefold()), None)
-        if clash:
-            # Case too: macOS's file system would keep only one of two names that differ in case.
-            raise NoticeError(f"{part}: two files would be copied to {rel} ({clash}); rename one in the script")
+        # macOS's file system takes names that differ only in case for one: a file and a folder, or two folders.
+        parts = rel.split("/")
+        for i in range(1, len(parts) + 1):
+            path, folder = "/".join(parts[:i]), i < len(parts)
+            have = names.get(path.casefold())
+            if have is not None and (have != (path, folder) or not folder):
+                raise NoticeError(f"{part}: {rel} and {have[0]} differ only in case, or a file and a folder share "
+                                  "a name; rename one in the script")
+            names[path.casefold()] = (path, folder)
         files[rel] = data
 
     for pkg in sorted(pkgs, key=lambda p: (p["ident"], p["version"])):

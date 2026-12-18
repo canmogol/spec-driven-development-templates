@@ -19,7 +19,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
   to the notices (no PR workflow here has one).
 - Only what ships: Maven's runtime scope; for Go, the modules `go list -deps` links for each target with no cgo; for
   cargo, normal dependencies reached from the workspace on each target, proc-macros not followed; for npm, packages
-  the lockfile doesn't mark `dev` or `devOptional`. Targets are fixed in each part's settings, so a Linux and a macOS
+  the lockfile doesn't mark `dev` (`npm ci --omit=dev` keeps `devOptional` ones). Targets are fixed in each part's settings, so a Linux and a macOS
   machine write the same file.
 - Licenses: an SPDX expression per package (cargo and npm say one; Go's comes from a known-text match of its LICENSE
   file; Maven's from the POM names, mapped). A package needs one allowed choice of an `OR` and every part of an `AND`;
@@ -84,7 +84,7 @@ The lead records the answers in `product/decisions.md` once the user confirms; u
 | maven | `dependency:list -DincludeScope=runtime` | POM names through `<parent>`, mapped by `names` (by URL when one name means several licenses) | The jar's `META-INF` license, notice and copying files |
 | go | `go list -deps -json` of `main`, per GOOS/GOARCH, `CGO_ENABLED=0`; the main module and the standard library out | Known text of `LICENSE*`/`COPYING*`: MIT, ISC, 0BSD, BSD-2-Clause, BSD-3-Clause whole, Apache-2.0's sections 1 to 9 from its SPDX text | Top-level `LICENSE*`, `NOTICE*`, `COPYING*`, `COPYRIGHT*` |
 | cargo | `cargo metadata --filter-platform` per target; normal dependencies from the workspace | `license` (SPDX; old `A/B` read as `A OR B`) | The same, plus `license-file` |
-| npm | `package-lock.json` packages not `dev`, `devOptional` or links; installed under `node_modules/` | `license` of the package's package.json | The same |
+| npm | `package-lock.json` packages not `dev` or links; installed under `node_modules/` | `license` of the package's package.json | The same |
 
 ## Checks
 
