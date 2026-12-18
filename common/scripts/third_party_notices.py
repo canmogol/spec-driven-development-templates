@@ -29,7 +29,8 @@ What each ecosystem reads:
 target triples); `built-in` (rows for what the toolchain compiles in: name, version, license, copyright, and
 `allow` with `why` for a license allowed for that row only); and
 `exceptions`: per package (`group:artifact`, module path, crate or npm name), `license` (the license as reviewed;
-the check fails when the package's own changes), `allow` (license ids allowed for this package only) and `why`.
+the check fails when the package's own changes), `allow` (license ids allowed for this package only) and `why`;
+`license` and `why` are needed.
 
 Exit codes: 0 up to date (check) or written (update), 1 out of date or a license problem, 2 bad usage.
 """
@@ -638,6 +639,8 @@ def load_settings(root, part):
             raise NoticeError(f"{part}/{CONFIG}: the exception for {name} needs a `why`")
         if set(exc) - {"license", "allow", "why"}:
             raise NoticeError(f"{part}/{CONFIG}: the exception for {name} has unknown keys")
+        if not str(exc.get("license", "")).strip():
+            raise NoticeError(f"{part}/{CONFIG}: the exception for {name} needs the `license` it was reviewed for")
     for row in settings.get("built-in") or []:
         if not {"name", "version", "license", "copyright"} <= set(row) <= {*BUILT_IN_KEYS, "allow", "why"}:
             raise NoticeError(f"{part}/{CONFIG}: a built-in row has name, version, license and copyright, and"
@@ -674,7 +677,7 @@ def license_of(pkg, allowed, exceptions, part):
     ident = pkg["ident"]
     exc = exceptions.get(ident)
     declared = pkg["declared"]
-    if exc is not None and "license" in exc:
+    if exc is not None:
         if declared is not None and declared != exc["license"]:
             raise NoticeError(f"{part}: {ident} {pkg['version']} now says {declared!r}, but its exception in "
                               f"{part}/{CONFIG} was reviewed for {exc['license']!r}; check it again")

@@ -239,7 +239,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("| `epl` | 1.0.0 | EPL-2.0 |", md)
 
     def test_an_exception_for_a_package_no_longer_there_fails(self):
-        exc = {"exceptions": {"gone": {"allow": ["EPL-2.0"], "why": "reviewed"}}}
+        exc = {"exceptions": {"gone": {"license": "EPL-2.0", "allow": ["EPL-2.0"], "why": "reviewed"}}}
         with self.assertRaisesRegex(tpn.NoticeError, "no longer has: gone"):
             build([pkg("lib")], exc)
 
@@ -263,7 +263,8 @@ class SettingsTest(unittest.TestCase):
         cases = [
             ({"ecosystem": "pip"}, "ecosystem must be"),
             ({"ecosystem": "npm", "extra": 1}, "unknown keys"),
-            ({"ecosystem": "npm", "exceptions": {"x": {"allow": ["EPL-2.0"]}}}, "needs a `why`"),
+            ({"ecosystem": "npm", "exceptions": {"x": {"license": "EPL-2.0", "allow": ["EPL-2.0"]}}}, "needs a `why`"),
+            ({"ecosystem": "npm", "exceptions": {"x": {"allow": ["EPL-2.0"], "why": "r"}}}, "needs the `license`"),
             ({"ecosystem": "npm", "built-in": [{"name": "x"}]}, "built-in row"),
             ({"ecosystem": "npm", "built-in": [{"name": "x", "version": "1", "license": "MIT", "copyright": "c",
                                                 "allow": ["MIT"]}]}, "without a why"),
