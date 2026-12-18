@@ -103,7 +103,7 @@ The lead records the answers in `product/decisions.md` once the user confirms; u
 - [x] Each stack's `check.sh` where its toolchain is here (Java backend and CLI, Go, TypeScript, Rust, frontend)
 - [x] `release-check.sh` on a built CLI; the frontend's `npm run check` and browser checks
 - [x] ruff, shellcheck, actionlint, action pins, source name, ci gate, inventory totals, specs
-- [ ] CI green
+- [x] CI green
 
 ## Risks
 

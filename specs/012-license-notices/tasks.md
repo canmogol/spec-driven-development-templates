@@ -22,7 +22,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 ## Group 4 — Docs and finish
 - [x] T010 Stack READMEs, `common/CONTRIBUTING.md`, the testing and tech-stack fragments, this repository's `CONTRIBUTING.md` and `AGENTS.md`, roadmap (AC-05)
 - [x] T011 Every script test, lint, generated project and stack check that has its toolchain here (AC-01 to AC-05)
-- [ ] T012 CI green (AC-01 to AC-05)
+- [x] T012 CI green (AC-01 to AC-05)
 
 ## Traceability
 
