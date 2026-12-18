@@ -42,7 +42,13 @@ section in the strict, plain format of `docs/review.md`; anything ambiguous fail
    `Status`, every row has the header's cell count.
 5. Each Status is `fixed in <sha>` (commits of BASE..HEAD, joined by `, ` or ` and `) or `stands: <reason>`.
 
-`\\|` is a pipe inside a cell. Exit 1 names each problem; 2 when a diff or the range can't be read.
+Only `\n` ends a line (a trailing `\r` is dropped) and only ASCII spaces and tabs are blanks. A non-blank line right
+after a table fails: GitHub would show it as one more row. `\\|` is a pipe inside a cell. Exit 1 names each problem; 2
+when a diff or the range can't be read.
+
+The check catches honest mistakes: no record, a stale one, an unfinished finding. It can't stop a record written to
+mislead on purpose (a false `fixed in`, Markdown crafted to render differently on GitHub); the reviewer's independence
+and people reading the record cover that (`docs/review.md`, What the check can't do).
 """
 import json
 import os
@@ -67,11 +73,12 @@ HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 PUSH_VALUE_OPTIONS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 MERGE_SETTING = re.compile(r"^merge:\s*(agent|person)\s*$", re.MULTILINE)
 API_WRITE_OPTIONS = {"-f", "-F", "--field", "--raw-field", "--input"}
-REVIEW_HEADING = re.compile(r"##\s+Review\s*")
+REVIEW_HEADING = re.compile(r"##[ \t]+Review[ \t]*")
 REVIEWED_LINE = re.compile(r"Reviewed at ([0-9a-fA-F]{7,40}), depth ([A-Za-z-]+)")
 DEPTHS = ("deep", "normal")
 NOT_DOCS = {"AGENTS.md", "CLAUDE.md", "SKILL.md"}
 NOT_DOCS_FOLDERS = (".claude/", ".github/")
+BLANK = " \t"
 NOT_PLAIN = re.compile(r"<!--|-->|```|~~~|<[A-Za-z/]")
 
 
@@ -463,7 +470,8 @@ def changed_code(cwd, a, b):
 
 def review_section(body):
     """(the lines of the one `## Review` section, to the next `#` or `##` heading, or None; problems)."""
-    lines = body.splitlines()
+    # Only \n ends a line, and only ASCII spaces and tabs are blanks, as GitHub reads Markdown.
+    lines = [line.removesuffix("\r") for line in body.split("\n")]
     at = [i for i, line in enumerate(lines) if REVIEW_HEADING.fullmatch(line)]
     if not at:
         return None, ["no `## Review` section in the pull request's description (docs/review.md)"]
@@ -475,12 +483,12 @@ def review_section(body):
         return None, ["a comment or code block opened above `## Review` isn't closed there, so it hides the section; "
                       "close it before the heading"]
     rest = lines[at[0] + 1:]
-    end = next((j for j, line in enumerate(rest) if re.match(r"#{1,2}(\s|$)", line)), len(rest))
+    end = next((j for j, line in enumerate(rest) if re.match(r"#{1,2}([ \t]|$)", line)), len(rest))
     return rest[:end], []
 
 
 def plain_problems(lines):
-    bad = [line for line in lines if NOT_PLAIN.search(line) or re.match(r"( {4}|\t)|\s*>", line)]
+    bad = [line for line in lines if NOT_PLAIN.search(line) or re.match(r"( {4}|\t)|[ \t]*>", line)]
     if bad:
         return [f"keep the Review section plain: no HTML, comments, code blocks, quotes or indented code "
                 f"({bad[0].strip()!r})"]
@@ -489,17 +497,17 @@ def plain_problems(lines):
 
 def cells_of(line):
     """A table row's cells, split on `|` but not on `\\|`."""
-    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
+    return [c.strip(BLANK) for c in re.split(r"(?<!\\)\|", line.strip(BLANK)[1:-1])]
 
 
 def tables(lines):
-    """Runs of lines that contain a `|`: each a table."""
+    """(run, the line after it) for each run of lines that contain a `|`: each a table."""
     run = []
     for line in [*lines, ""]:
         if "|" in line:
             run.append(line)
         elif run:
-            yield run
+            yield run, line
             run = []
 
 
@@ -509,9 +517,9 @@ def records(lines, commits):
     for line in lines:
         if not line.startswith("Reviewed at"):
             continue
-        r = REVIEWED_LINE.fullmatch(line.strip())
+        r = REVIEWED_LINE.fullmatch(line.strip(BLANK))
         if not r:
-            problems.append(f"can't read {line.strip()!r}: write `Reviewed at <sha>, depth <deep|normal>`")
+            problems.append(f"can't read {line.strip(BLANK)!r}: write `Reviewed at <sha>, depth <deep|normal>`")
             continue
         sha, depth = r.group(1).lower(), r.group(2).lower()
         matches = [i for i, c in enumerate(commits) if c.startswith(sha)]
@@ -529,7 +537,7 @@ def records(lines, commits):
 
 def status_problem(status, commits):
     """None when a Status cell is `fixed in <sha>[, <sha> and <sha>]` (commits of the PR) or `stands: <reason>`."""
-    if re.fullmatch(r"(?i:stands):\s*\S.*", status):
+    if re.fullmatch(r"(?i:stands):[ \t]*[^ \t].*", status):
         return None
     m = re.fullmatch(r"(?i:fixed in) ([0-9a-fA-F]{7,40}(?:(?:, | and |, and )[0-9a-fA-F]{7,40})*)", status)
     if not m:
@@ -542,16 +550,19 @@ def status_problem(status, commits):
 
 def table_problems(lines, commits):
     problems = []
-    for run in tables(lines):
-        if not all(line.startswith("|") and line.rstrip().endswith("|") for line in run):
+    for run, after in tables(lines):
+        if after.strip(BLANK):
+            # GitHub reads a non-blank line right after a table as one more row.
+            problems.append(f"leave a blank line after a table: {after.strip(BLANK)!r}")
+        if not all(line.startswith("|") and line.rstrip(BLANK).endswith("|") for line in run):
             problems.append("start and end every table row with |")
             continue
-        if len(run) < 2 or not re.fullmatch(r"\|(\s*:?-{3,}:?\s*\|)+", run[1].strip()):
-            problems.append(f"a table needs a header row, then a | --- | row: {run[0].strip()!r}")
+        if len(run) < 2 or not re.fullmatch(r"\|([ \t]*:?-{3,}:?[ \t]*\|)+", run[1].strip(BLANK)):
+            problems.append(f"a table needs a header row, then a | --- | row: {run[0].strip(BLANK)!r}")
             continue
         header = [c.lower() for c in cells_of(run[0])]
         if "status" not in header:
-            problems.append(f"every table in the Review section needs a Status column: {run[0].strip()!r}")
+            problems.append(f"every table in the Review section needs a Status column: {run[0].strip(BLANK)!r}")
             continue
         at = header.index("status")
         for line in run[2:]:

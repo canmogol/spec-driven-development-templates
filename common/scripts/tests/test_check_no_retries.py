@@ -73,6 +73,9 @@ class NoRetriesTest(unittest.TestCase):
             "app/build.gradle": "test { retry { maxRetries 3 } }\n",
             "build.gradle.kts": "tasks.test {\n  retry {\n    maxRetries.set(1)\n  }\n}\n",
             "lib/build.gradle.kts": "retry { maxRetries = providers.gradleProperty(\"r\").get().toInt() }\n",
+            "a/build.gradle": "test { retry { maxRetries.set 2 } }\n",
+            "b/build.gradle.kts": "retry { maxRetries.value(2) }\n",
+            "c/build.gradle.kts": "retry { maxRetries.convention(3) }\n",
         }
         for name, text in cases.items():
             with self.subTest(name=name):
@@ -84,6 +87,8 @@ class NoRetriesTest(unittest.TestCase):
             "backend/pom.xml": "<surefire.rerunFailingTestsCount>0</surefire.rerunFailingTestsCount>\n",
             "build.gradle": "test { retry { maxRetries = 0 } }\n",
             "build.gradle.kts": "retry { maxRetries.set(0) }\n",
+            "x/build.gradle": "retry { maxRetries.set 0 }\n",
+            "y/build.gradle.kts": "retry { maxRetries.convention(0) }\n",
             "src/main/kotlin/Client.kt": "val maxRetries = 3\n",
             "frontend/check.sh": "npx playwright test \\\n  --retries=0\ncurl --retry 3 \\\n  https://example.invalid\n",
         })

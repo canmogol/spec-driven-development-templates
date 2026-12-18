@@ -107,11 +107,12 @@ row, a `## D-NNN — <Title>` section (**Decision.**, **Why.**, **Rejected.**, *
    didn't write the change reviews it at the depth its risk calls for. The record and the findings go in the PR
    description's `## Review` section, never as review comments, in the plain format of `docs/review.md` (The report):
    one `Reviewed at <sha>, depth <deep or normal>` line per round, a findings table whose every Status is
-   `fixed in <sha>` or `stands: <reason>`. Fix or answer each finding on the branch; a change to
-   reviewed code is reviewed again. When two rounds in a row find a new problem in the same area, stop patching and
-   write a simpler design for it (`docs/review.md`, Redesign). CI's `review` step (`scripts/guard.py check-review`)
-   fails until the record is there, the newest review is at the head's code and every finding is answered; editing
-   the description reruns it.
+   `fixed in <sha>` or `stands: <reason>`. Fix or answer each finding on the branch. A change to reviewed code is
+   reviewed again, and so is a merge of `{{DEFAULT_BRANCH}}` that touches a file the PR changes. When two rounds in a
+   row find a new problem in the same area, stop patching and write a simpler design for it (`docs/review.md`,
+   Redesign). CI's `review` step (`scripts/guard.py check-review`) fails until the record is there, the newest review
+   is at the head's code and every finding is answered; editing the description reruns it. The check catches honest
+   mistakes, not a record written to mislead (`docs/review.md`, What the check can't do).
 
 ### 7. Merge
 

@@ -449,6 +449,25 @@ class ReviewTest(unittest.TestCase):
         self.fails(record + "| ID | Status |\n| --- | --- |\n| R1 | x | fixed in x |\n", "R1 has 3 cells")
         self.fails(record + "### Round 2\n\n" + self.TABLE + "| R2 | low | a:1 | Name | open |\n", "R2")
 
+    def test_a_line_right_after_a_table_fails(self):
+        head = self.code_commit()
+        row = f"| R1 | high | a:1 | Bad | fixed in {head[:7]} |\n"
+        self.fails(self.record(head, row + "R2 open, GitHub shows it as a row\n"), "leave a blank line after a table")
+        self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{self.TABLE}{row}more", "blank line after")
+        self.passes(self.record(head, row + "\nA paragraph after a blank line.\n"))
+
+    def test_only_ascii_spaces_and_newlines_count(self):
+        head = self.code_commit()
+        # A no-break space makes no heading on GitHub: there is no Review section.
+        self.fails(f"##\u00a0Review\n\nReviewed at {head}, depth normal\n", "no `## Review` section")
+        # A line separator is no line break on GitHub: the row it would end runs on.
+        self.fails(self.record(head, f"| R1 | high | a:1 | Bad | fixed in {head[:7]} |\u2028## Notes\n"
+                                     "| R2 | low | a:1 | Bad | open |\n"), "start and end every table row with |")
+        # A status of only ASCII spaces and tabs after `stands:` has no reason.
+        self.fails(self.record(head, "| R1 | high | a:1 | Bad | stands: \t |\n"), "R1")
+        # Windows line ends are fine.
+        self.passes(self.record(head, f"| R1 | high | a:1 | Bad | fixed in {head[:7]} |\n").replace("\n", "\r\n"))
+
     def test_the_pull_request_template_has_the_section_check_review_reads(self):
         head = self.code_commit()
         with open(os.path.join(COMMON, ".github", "pull_request_template.md"), encoding="utf-8") as f:

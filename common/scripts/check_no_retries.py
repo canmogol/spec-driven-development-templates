@@ -7,7 +7,7 @@
 | Vitest | `retry:` | `vitest*.config.*`, `vite*.config.*`, `vitest.workspace.*` and test files |
 | Jest | `jest.retryTimes(N)` | Every JavaScript or TypeScript file |
 | Surefire, Failsafe | `rerunFailingTestsCount`, `surefire.` or `failsafe.` before it allowed | Every file read |
-| Gradle test-retry plugin | `maxRetries = N`, `maxRetries N`, `maxRetries.set(N)` | `*.gradle`, `*.gradle.kts` |
+| Gradle test-retry | `maxRetries = N`, `N`, `.set(N)`, `.set N`, `.value(N)`, `.convention(N)` | `*.gradle(.kts)` |
 | cargo nextest | `retries =` (`N` or `{ count = N }`); `NEXTEST_RETRIES` | `nextest.toml`; every file read |
 | Any of them, on a command line | `--retries N`, `--retries=N`, `--retry N` on a line naming it | Every file read |
 
@@ -41,7 +41,7 @@ EVERYWHERE = [("rerunFailingTestsCount",
               ("NEXTEST_RETRIES", re.compile(r"\bNEXTEST_RETRIES\s*[=:]\s*([^\s;]*)"))]
 RUNNER = re.compile(r"\b(playwright|vitest|jest|nextest)\b")
 FLAG = re.compile(r"--retr(?:y|ies)(?:=|\s+)([^\s\"',;]*)")
-GRADLE = re.compile(r"\bmaxRetries\b\s*(?:=\s*|\.set\(\s*|\s+)([^\s)}]+)")
+GRADLE = re.compile(r"\bmaxRetries\b\s*(?:=\s*|\.(?:set|value|convention)\s*\(?\s*|\s+)([^\s)}]+)")
 NEXTEST = re.compile(r"^\s*retries\s*=\s*(.+?)\s*$")
 
 

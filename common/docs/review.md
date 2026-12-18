@@ -64,7 +64,7 @@ Reviewed at 5d6e7f8, depth normal
 | Exactly one `## Review` heading; the section runs to the next `#` or `##` heading | One record, no doubt which |
 | No HTML, comments, code blocks (fenced or indented 4 spaces), quotes (`>`) in the section | What the check reads is what a person sees |
 | One `Reviewed at <sha>, depth <deep or normal>` line per round, at the start of its line, the sha a commit of the PR | The newest one must be at the head's code: no code changed after it |
-| Every table has a `Status` column; every row starts and ends with `\|`, has the header's cell count | Rows can't hide |
+| Every table has a `Status` column; every row starts and ends with `\|`, has the header's cell count; a blank line follows the table | Each finding is one row the check reads |
 | A status is `fixed in <sha>` (commits of the PR, joined by `, ` or ` and `) or `stands: <reason>` | Anything else, `open` included, holds the merge |
 
 | Column | Holds |
@@ -82,10 +82,19 @@ needs no review; its section says `none (docs only)`.
 1. The author fixes each finding on the branch, with a test where a test can show it, and sets its status to
    `fixed in <sha>`, or `stands: <reason>`.
 2. A fix that changes reviewed code is reviewed again: a new round, a new `Reviewed at` line at the new commit.
-   `check-review` fails while the pull request's own code changed after the newest `Reviewed at` commit; code merged
-   in from the default branch doesn't count.
+   `check-review` fails while the pull request's own code changed after the newest `Reviewed at` commit. Code merged
+   in from the default branch doesn't count, unless the merge touches a file the pull request also changes: then the
+   merged result is new code and needs a fresh review.
 3. The pull request may merge (step 7 of `AGENTS.md`) once the last round is at the head's code and every status is
    `fixed in` or `stands:`. `check-review` checks the record; the people involved keep it honest.
+
+## What the check can't do
+
+`check-review` catches honest mistakes: no record, a record older than the head's code, a finding left unfinished.
+It can't stop a record written to mislead on purpose: a `fixed in` for a fix that wasn't made, or Markdown crafted so
+GitHub shows something other than what the check reads. That is why the reviewer is someone who didn't write the
+change, and why people read the record before the merge. Don't harden the check against deliberate tricks; keep the
+format plain so an honest record is easy to write and easy to read.
 
 ## Redesign
 
