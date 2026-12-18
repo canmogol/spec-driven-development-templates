@@ -8,7 +8,7 @@ the stack's own `testing.md` rows.
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
 | Release smoke run (CLI) | `cli/scripts/smoke.sh`: the built binary's help against `cli/testdata/golden/`, `--version`, text and JSON output, exit codes 0, 1 and 2 | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
-| Release pieces | `cli/scripts/release-check.sh`: archive layout and modes, reproducible archive, `SHA256SUMS`, `install.sh` from `file://` with no `gh`, a stand-in `gh` (verifies, refuses, logged out), `--require-attestation`, a tampered archive, a missing checksum line, `http://` | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
+| Release pieces | `cli/scripts/release-check.sh`: archive layout and modes, the license notices with every file they link, reproducible archive, `SHA256SUMS`, `install.sh` from `file://` with no `gh`, a stand-in `gh` (verifies, refuses, logged out), `--require-attestation`, a tampered archive, a missing checksum line, `http://`; the docs in `share/doc/NAME`, and a doc folder that can't be written only warns | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
 
 ## Checks
 
@@ -16,7 +16,7 @@ the stack's own `testing.md` rows.
 | --- | --- | --- |
 | CodeQL `security-extended` on the CLI | CI `cli codeql` (`cli-codeql.yml`): pushes, PRs, weekly | Alerts in code scanning |
 | `cli/scripts/release-version.sh` | `cli-release` workflow, on a tag | A tag that isn't `vX.Y.Z`, differs from the CLI's version, or has no `cli/docs/releases/vX.Y.Z.md` |
-| Release build | `cli-release` workflow, on a tag | `--version` not the tag's version; a failing smoke run or release check on either target |
+| Release build | `cli-release` workflow, on a tag | License notices that differ from the build; `--version` not the tag's version; a failing smoke run or release check on either target |
 
 ## Manual checks
 

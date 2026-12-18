@@ -1,10 +1,12 @@
 #!/bin/sh
 # Checks the release pieces against a local build, the way the release workflow uses them, with nothing downloaded:
-#   1. package.sh: the archive's layout and modes, and two runs give the same bytes;
+#   1. package.sh: the archive's layout and modes, the license notices with every file they link, and two runs give
+#      the same bytes;
 #   2. SHA256SUMS: sha256sum -c accepts it;
 #   3. install.sh from a file:// folder, with a PATH that has no gh, then a stand-in gh: it installs on a good
 #      checksum, refuses a tampered archive and a missing checksum line, refuses when gh refuses the attestation,
-#      and with --require-attestation refuses when the attestation can't be checked.
+#      and with --require-attestation refuses when the attestation can't be checked; it puts the README, LICENSE and
+#      notices in the doc folder, and only warns when that folder can't be written.
 # CI runs it on every pull request and before each release.
 # Usage: scripts/release-check.sh [BIN]   (without BIN, scripts/build.sh builds one)
 set -eu
@@ -39,12 +41,26 @@ file=$(basename "$archive")
   echo "$name-$target/"
   echo "$name-$target/$name"
   echo "$name-$target/README.md"
+  echo "$name-$target/THIRD-PARTY-NOTICES.md"
   [ ! -f "$cli/../LICENSE" ] || echo "$name-$target/LICENSE"
+  if [ -d "$cli/third-party-licenses" ]; then
+    (cd "$cli" && find third-party-licenses -type d) | sed "s|^|$name-$target/|; s|\$|/|"
+    (cd "$cli" && find third-party-licenses -type f) | sed "s|^|$name-$target/|"
+  fi
 } | sort >"$work/want-layout"
 tar -tzf "$archive" | sort >"$work/got-layout"
 if diff -u "$work/want-layout" "$work/got-layout" >&2; then pass "archive layout"; else fail "archive layout"; fi
 mode=$(tar -tvzf "$archive" | awk -v f="$name-$target/$name" '$NF == f { print $1 }')
 if [ "$mode" = "-rwxr-xr-x" ]; then pass "binary mode $mode"; else fail "binary mode is $mode, not -rwxr-xr-x"; fi
+# Every file the notices link is in the archive, so the links work where it is unpacked.
+mkdir -p "$work/unpacked"
+tar -C "$work/unpacked" -xzf "$archive"
+missing=""
+for link in $(grep -o '](third-party-licenses/[^)]*)' "$work/unpacked/$name-$target/THIRD-PARTY-NOTICES.md" \
+  | sed 's/^](//; s/)$//'); do
+  [ -f "$work/unpacked/$name-$target/$link" ] || missing="$missing $link"
+done
+if [ -z "$missing" ]; then pass "the notices' links are in the archive"; else fail "not in the archive:$missing"; fi
 "$cli/scripts/package.sh" "$bin" "$target" "$work/again" >/dev/null
 if cmp -s "$archive" "$work/again/$file"; then pass "package.sh is reproducible"; else fail "two package.sh runs differ"; fi
 
@@ -100,6 +116,22 @@ run no-gh - "file://$dist"
 if [ $code = 0 ] && installed no-gh && says "gh isn't installed" && says "isn't on your PATH"; then
   pass "no gh: installed, with a warning"
 else fail "no gh: exit $code: $(cat "$work/err")"; fi
+# The docs, by default in share/doc/NAME beside the binary's folder ($work here): the same files as the archive's.
+docs="$work/share/doc/$name"
+if [ -f "$docs/README.md" ] && cmp -s "$docs/THIRD-PARTY-NOTICES.md" "$work/unpacked/$name-$target/THIRD-PARTY-NOTICES.md" \
+  && { [ ! -d "$work/unpacked/$name-$target/third-party-licenses" ] \
+    || diff -r "$work/unpacked/$name-$target/third-party-licenses" "$docs/third-party-licenses" >&2; } \
+  && says "license notices are in $docs"; then
+  pass "docs installed in share/doc/$name"
+else fail "docs not installed in $docs: $(cat "$work/out")"; fi
+
+# A doc folder that can't be written (a file is in the way): the binary is installed, with a warning naming it.
+: >"$work/in-the-way"
+run docs-unwritable - "file://$dist" --doc-dir "$work/in-the-way/doc"
+if [ $code = 0 ] && installed docs-unwritable && says "Installed" \
+  && says "warning: couldn't write the README, LICENSE and license notices to $work/in-the-way/doc"; then
+  pass "doc folder can't be written: installed, with a warning"
+else fail "doc folder can't be written: exit $code: $(cat "$work/err")"; fi
 
 run no-gh-required - "file://$dist" --require-attestation
 if [ $code = 1 ] && ! installed no-gh-required && says "require-attestation"; then

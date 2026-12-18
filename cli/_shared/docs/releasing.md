@@ -27,8 +27,9 @@ reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); 
    ```
 4. `.github/workflows/cli-release.yml` then:
    1. refuses the tag unless it matches the version and the notes exist (`cli/scripts/release-version.sh`);
-   2. on each target builds the binary, checks `--version`, runs `cli/scripts/smoke.sh` and
-      `cli/scripts/release-check.sh`, and packs the archive;
+   2. on each target checks the license notices against the build (`scripts/third_party_notices.py check cli`),
+      builds the binary, checks `--version`, runs `cli/scripts/smoke.sh` and `cli/scripts/release-check.sh`, and
+      packs the archive;
    3. writes `SHA256SUMS`, writes the repository into `install.sh`, attests the build provenance of the archives,
       `SHA256SUMS` and `install.sh`, and publishes the release with `gh release create --verify-tag`.
 5. Open a pull request that moves the version on (`X.Y+1.0`, or the stack's snapshot form).
@@ -37,7 +38,7 @@ reads; `cli/README.md` names it. Linux only for now (linux-amd64, linux-arm64); 
 
 | File | What |
 | --- | --- |
-| `{{CLI_NAME}}-linux-amd64.tar.gz`, `{{CLI_NAME}}-linux-arm64.tar.gz` | `{{CLI_NAME}}-TARGET/` with the binary, `README.md` (from `cli/`) and `LICENSE` when the repository has one |
+| `{{CLI_NAME}}-linux-amd64.tar.gz`, `{{CLI_NAME}}-linux-arm64.tar.gz` | `{{CLI_NAME}}-TARGET/` with the binary, `README.md` (from `cli/`), `LICENSE` when the repository has one, and the license notices: `THIRD-PARTY-NOTICES.md` and `third-party-licenses/` |
 | `SHA256SUMS` | `sha256sum` lines for the archives |
 | `install.sh` | `cli/scripts/install.sh` at the tag, with the repository written in |
 
@@ -47,12 +48,15 @@ Names carry no version, so `releases/latest/download/NAME` always gives the newe
 
 ```sh
 curl -fsSLO https://github.com/{{REPO}}/releases/latest/download/install.sh
-sh install.sh --require-attestation          # or --version X.Y.Z, --dir DIR
+sh install.sh --require-attestation          # or --version X.Y.Z, --dir DIR, --doc-dir DIR
 ```
 
 `install.sh` downloads over https only, checks the archive against `SHA256SUMS`, then, with `gh` installed and logged
 in, runs `gh attestation verify ARCHIVE --repo {{REPO}} --signer-workflow {{REPO}}/.github/workflows/cli-release.yml`.
-A failed check installs nothing. Without `gh` it warns and installs; `--require-attestation` refuses instead.
+A failed check installs nothing. Without `gh` it warns and installs; `--require-attestation` refuses instead. With
+the binary it puts `README.md`, `LICENSE` and the license notices in `share/doc/{{CLI_NAME}}` beside the binary's
+folder (`~/.local/share/doc/{{CLI_NAME}}` by default; `--doc-dir` picks another); a doc folder it can't write only
+warns.
 
 By hand:
 
