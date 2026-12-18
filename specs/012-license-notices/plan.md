@@ -36,8 +36,10 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 - After the first review (13 findings at 3f780bd0), the checks fail closed: a Maven list with no header, a stray line
   or no artifacts while the POM has runtime dependencies; a jar in the Spring Boot jar that the list misses (the
   backend sets `includeTools=false`, so the tools jar for image layers isn't shipped); a bundled frontend package with
-  no row (the Vite plugin reads the bundle's modules); a license text with words of terms in a copyright line or a
-  hole; a changed license file under an exception that gave the license (its SHA-256). Copies keep their bytes
+  no row (the Vite plugin reads the bundle's modules); a changed license file under an exception that gave the
+  license (its SHA-256). After the second, a name a license template leaves open matches only the template's own
+  wording or a holder from the same file's copyright lines, and a link or a `license-file` outside the package counts
+  as no license file. Copies keep their bytes
   (`.gitattributes` `-text`), never through a link; the tools run without the caller's `GOFLAGS`, `go.work`,
   `CARGO_*` build settings or `MAVEN_ARGS`. `install.sh --doc-dir DIR` writes `DIR/NAME`, staged and renamed, and
   never touches a folder it didn't write.
