@@ -2,6 +2,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { pagePolicy, securityHeaders } from "./scripts/csp.ts";
+import { noticesPlugin } from "./scripts/notices.ts";
 import { DEV_PORT, HOST, PREVIEW_PORT } from "./scripts/servers.ts";
 import { apiBaseUrl, apiProxyTarget, PROXIED_PATHS } from "./src/config.ts";
 
@@ -28,7 +29,8 @@ export default defineConfig(({ mode }) => {
   const target = apiProxyTarget(env["VITE_API_PROXY"]);
   const proxy = Object.fromEntries(PROXIED_PATHS.map((path) => [path, { target, changeOrigin: false }]));
   return {
-    plugins: [react(), cspMeta(apiUrl)],
+    // The license notices go into the bundle, served at /third-party-notices.md (scripts/notices.ts).
+    plugins: [react(), cspMeta(apiUrl), noticesPlugin(process.cwd())],
     build: { sourcemap: false, assetsInlineLimit: 0 },
     server: { host: HOST, port: DEV_PORT, strictPort: true, proxy },
     preview: { host: HOST, port: PREVIEW_PORT, strictPort: true, headers: securityHeaders(apiUrl), proxy },

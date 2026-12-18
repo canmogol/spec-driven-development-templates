@@ -80,3 +80,13 @@ test("sends the security headers and enforces the CSP", async ({ page }) => {
   });
   expect(ran).toBe(false);
 });
+
+test("serves the license notices and the files they link", async ({ request }) => {
+  const notices = await request.get("/third-party-notices.md");
+  expect(notices.status()).toBe(200);
+  const text = await notices.text();
+  expect(text).toContain("# Third-party notices");
+  const link = /\]\((third-party-licenses\/[^()\s]+)\)/.exec(text)?.[1];
+  expect(link).toBeDefined();
+  expect((await request.get(`/${link ?? ""}`)).status()).toBe(200);
+});

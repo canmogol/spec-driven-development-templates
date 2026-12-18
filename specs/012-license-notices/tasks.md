@@ -17,7 +17,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T006 Each stack's `third-party-notices.json`, and its notices written from a generated project and copied back (AC-01, AC-02)
 - [x] T007 Each part's `check.sh` runs `check`; the Java CLI's POM pins the dependency plugin; Prettier skips the copied texts (AC-01, AC-03)
 - [x] T008 [P] CLI: `package.sh` packs the notices, `release-check.sh` checks the archive's files and links and the doc folder, `install.sh --doc-dir`, the release workflow checks the notices before building (AC-04)
-- [ ] T009 [P] Frontend: the Vite plugin, `check-dist` and a browser check serve `/third-party-notices.md` with its linked files (AC-04)
+- [x] T009 [P] Frontend: the Vite plugin, `check-dist` and a browser check serve `/third-party-notices.md` with its linked files (AC-04)
 
 ## Group 4 — Docs and finish
 - [ ] T010 Stack READMEs, `common/CONTRIBUTING.md`, the testing and tech-stack fragments, this repository's `CONTRIBUTING.md` and `AGENTS.md`, roadmap (AC-05)
