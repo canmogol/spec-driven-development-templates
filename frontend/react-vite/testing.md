@@ -18,7 +18,7 @@ new-project.sh appends each table row below to the table under the same heading 
 | ESLint, `--max-warnings=0` (typescript-eslint strict type-checked, react-hooks, jsx-a11y strict, no `dangerouslySetInnerHTML`) | CI `frontend` | Any finding |
 | `tsc -b` (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) | CI `frontend` | A type error |
 | `npm ci` with `ignore-scripts` (`frontend/.npmrc`) | CI `frontend` | A lockfile out of step with `package.json`; no dependency install script runs |
-| `npm run check:dist` (`frontend/scripts/check-dist.ts`) | CI `frontend` | An inline `<script>`, an `on…=` handler or `javascript:` URL in the build; a missing or unsafe CSP meta tag; JavaScript over 100 kB or CSS over 5 kB gzip; no `third-party-notices.md`, or a file it links missing. The sizes go to the job summary |
+| `npm run check:dist` (`frontend/scripts/check-dist.ts`) | CI `frontend` | An inline `<script>`, an `on…=` handler or `javascript:` URL in the build; a missing or unsafe CSP meta tag; JavaScript over 100 kB or CSS over 5 kB gzip; no `third-party-notices.md`, or a file it links missing (and `vite build` itself fails when the bundle has code from a package the notices don't list). The sizes go to the job summary |
 | `npm audit --audit-level=high` | CI `frontend` (`frontend/check.sh`), every PR; `frontend audit` (`frontend-nightly.yml`), nightly | A high or critical advisory in any npm dependency |
 | CodeQL `javascript-typescript`, `security-extended` | CI `frontend codeql` (`frontend-codeql.yml`), every PR and nightly | A code scanning alert (results in the Security tab) |
 | Dependabot `npm` (`/frontend`), weekly | GitHub | — (opens PRs: minor and patch grouped, React and Vite each grouped, majors alone) |

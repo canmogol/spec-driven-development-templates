@@ -18,11 +18,11 @@ Last updated: 2026-12-18
 
 | Bucket | Items |
 | --- | --- |
-| common | 129 |
+| common | 130 |
 | type | 53 |
 | stack | 75 |
 | Source-only | 27 |
-| **All** | **284** |
+| **All** | **285** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -417,6 +417,7 @@ found), carried over to every part a generated project ships.
 | The release archives carry the notices and every file they link, checked before release | type: cli | Done: `cli/_shared/scripts/package.sh`, `release-check.sh`; `cli-release.yml` runs `check` before building |
 | `install.sh` puts the notices beside the binary's folder (`share/doc/NAME`, or `DIR/NAME` for a folder given), never touches a folder it didn't write, and only warns when the default one can't be written | type: cli | Done: `cli/_shared/scripts/install.sh --doc-dir`, checked by `release-check.sh` |
 | The web app's bundle carries the notices, served at `/third-party-notices.md` | stack: react-vite | Done: `frontend/react-vite/scripts/notices.ts`, `check-dist.ts`, a browser check |
+| The copied license files keep their bytes in git: no line-ending conversion | common | Done: `common/.gitattributes` (`-text`), and this repository's |
 | A backend's container image carries the notices | type: backend | Left out: no image template yet; a backend keeps them in its folder (plan 012, Open questions) |
 | The Homebrew formula installs the notices | Source-only | The templates have no Homebrew formula |
 | Hand-written credits (the source project's color themes) kept beside the generated part between markers | Source-only | A generated project has no hand-written credits; the script writes the whole file |

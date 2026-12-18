@@ -87,7 +87,9 @@ fails when they differ from it or a license isn't allowed.
    `third-party-notices.json` with `license` (as the check names it), `allow` and `why`; a license every part may use
    goes in `config/license-allowlist.json`. Otherwise drop or replace the dependency.
 3. The build copies both into the bundle (`scripts/notices.ts`): the page's origin serves `/third-party-notices.md` and
-   the files it links; `npm run check:dist` and a browser check fail without them.
+   the files it links; `npm run check:dist` and a browser check fail without them. The build also fails when the
+   bundle has code from a package with no row, such as one installed with `-D` but imported by the page: move it to
+   `dependencies`, then update.
 
 ## Remove the sample
 

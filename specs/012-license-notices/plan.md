@@ -19,8 +19,8 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
   to the notices (no PR workflow here has one).
 - Only what ships: Maven's runtime scope; for Go, the modules `go list -deps` links for each target with no cgo; for
   cargo, normal dependencies reached from the workspace on each target, proc-macros not followed; for npm, packages
-  the lockfile doesn't mark `dev` (`npm ci --omit=dev` keeps `devOptional` ones). Targets are fixed in each part's settings, so a Linux and a macOS
-  machine write the same file.
+  the lockfile doesn't mark `dev` (`npm ci --omit=dev` keeps `devOptional` ones). Targets are fixed in each part's
+  settings, so a Linux and a macOS machine write the same file; the CLI's release targets must be among them.
 - Licenses: an SPDX expression per package (cargo and npm say one; Go's comes from a known-text match of its LICENSE
   file; Maven's from the POM names, mapped). A package needs one allowed choice of an `OR` and every part of an `AND`;
   its texts are the ones of that choice. A license the allowlist doesn't have needs an exception in the part's
@@ -33,6 +33,14 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 - Each stack carries its notices as written from a generated project, copied back; CI's `generate` and `cli` jobs
   run the stacks' `check.sh`, which runs `check`, so a manifest bump without its notices fails CI here first. The
   steps are in `CONTRIBUTING.md` (Keeping the stacks current).
+- After the first review (13 findings at 3f780bd0), the checks fail closed: a Maven list with no header, a stray line
+  or no artifacts while the POM has runtime dependencies; a jar in the Spring Boot jar that the list misses (the
+  backend sets `includeTools=false`, so the tools jar for image layers isn't shipped); a bundled frontend package with
+  no row (the Vite plugin reads the bundle's modules); a license text with words of terms in a copyright line or a
+  hole; a changed license file under an exception that gave the license (its SHA-256). Copies keep their bytes
+  (`.gitattributes` `-text`), never through a link; the tools run without the caller's `GOFLAGS`, `go.work`,
+  `CARGO_*` build settings or `MAVEN_ARGS`. `install.sh --doc-dir DIR` writes `DIR/NAME`, staged and renamed, and
+  never touches a folder it didn't write.
 - Email addresses: names taken from metadata (Cargo `authors`, npm `author`) lose theirs; copyright lines and license
   files are copied unchanged, as the licenses ask, and some name their authors' public addresses.
 
