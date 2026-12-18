@@ -331,25 +331,59 @@ def package(ident, version, declared, files, holder="", holder_from="", notices=
 # --- maven ----------------------------------------------------------------------------------------------------------
 
 def parse_maven_list(text):
-    """Artifacts in the dependency plugin's list output: (group, artifact, type, version, path), pom-only ones out."""
-    found, inside = [], False
+    """Artifacts in the dependency plugin's list output: (group, artifact, classifier, version, path), pom-only ones
+    out. The list is the indented lines under its one header; a missing header or any other line fails, so a changed
+    format can't give an empty list."""
+    found, seen_header, inside = [], False, False
     for line in text.splitlines():
-        if line.strip() == MAVEN_RESOLVED:
-            inside = True
-            continue
-        # A block is the indented lines under its header; anything else ends it.
-        if not inside or not line.startswith(" ") or not line.strip():
+        if not line.strip():
             inside = False
             continue
+        if line.strip() == MAVEN_RESOLVED and not seen_header:
+            seen_header = inside = True
+            continue
+        if not inside or not line.startswith(" "):
+            raise NoticeError(f"a line outside the dependency list's block: {line.strip()!r}")
         if line.strip() == "none":
             continue
         m = MAVEN_LINE.match(line)
         if not m:
             raise NoticeError(f"can't read this line of the dependency list: {line.strip()!r}")
-        group, artifact, kind, _classifier, version, _scope, path = m.groups()
+        group, artifact, kind, classifier, version, _scope, path = m.groups()
         if kind != "pom":
-            found.append((group, artifact, kind, version, path))
+            found.append((group, artifact, classifier or "", version, path))
+    if not seen_header:
+        raise NoticeError(f"the dependency list has no {MAVEN_RESOLVED!r} line; its format changed")
     return found
+
+
+def pom_runtime_dependencies(part_dir):
+    """The dependencies the part's pom.xml declares with a scope that ships (compile, runtime or none given)."""
+    path = os.path.join(part_dir, "pom.xml")
+    if not os.path.isfile(path):
+        return []
+    pom = _strip(ET.parse(path).getroot())
+    return [_text(d, "artifactId") for d in pom.findall("dependencies/dependency")
+            if _text(d, "scope") in ("", "compile", "runtime") and _text(d, "optional") != "true"]
+
+
+def boot_jar_extras(part_dir, listed):
+    """Jars in a Spring Boot jar's BOOT-INF/lib (in target/) that the list doesn't have, such as the tools jar the
+    plugin adds itself."""
+    extras = []
+    target = os.path.join(part_dir, "target")
+    if not os.path.isdir(target):
+        return extras
+    for name in sorted(os.listdir(target)):
+        if not name.endswith(".jar"):
+            continue
+        with zipfile.ZipFile(os.path.join(target, name)) as z:
+            for entry in z.namelist():
+                if entry.startswith("BOOT-INF/lib/") and entry.endswith(".jar"):
+                    jar = entry[len("BOOT-INF/lib/"):]
+                    if jar not in listed:
+                        extras.append(f"{name}: {jar}")
+    return extras
 
 
 def _strip(tree):
@@ -434,12 +468,24 @@ def read_maven(part_dir, settings, names):
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "list.txt")
         mvn = os.environ.get("MVN") or ("./mvnw" if os.path.isfile(os.path.join(part_dir, "mvnw")) else "mvn")
+        # MAVEN_ARGS could add profiles or goals that change what is listed.
+        env = {k: v for k, v in os.environ.items() if k != "MAVEN_ARGS"}
         run([mvn, "-B", "-q", "dependency:list", "-DincludeScope=runtime", "-DoutputAbsoluteArtifactFilename=true",
-             "-DappendOutput=false", f"-DoutputFile={out}"], part_dir)
-        text = read(out) if os.path.exists(out) else ""
+             "-DappendOutput=false", f"-DoutputFile={out}"], part_dir, env)
+        if not os.path.isfile(out):
+            raise NoticeError(f"`{mvn} dependency:list` wrote no list in {part_dir}")
+        text = read(out)
+    artifacts = sorted(set(parse_maven_list(text)))
+    if not artifacts and pom_runtime_dependencies(part_dir):
+        raise NoticeError(f"`{mvn} dependency:list` listed no runtime artifacts, but {part_dir}/pom.xml declares "
+                          "runtime dependencies")
+    extras = boot_jar_extras(part_dir, {os.path.basename(a[-1]) for a in artifacts})
+    if extras:
+        raise NoticeError(f"the built jar ships jars the dependency list doesn't have: {', '.join(extras)}; leave "
+                          f"them out of the jar or add a built-in row for them in {CONFIG}")
     pkgs = []
-    for group, artifact, _kind, version, path in sorted(set(parse_maven_list(text))):
-        ident = f"{group}:{artifact}"
+    for group, artifact, classifier, version, path in artifacts:
+        ident = f"{group}:{artifact}" + (f":{classifier}" if classifier else "")
         licenses, holder = pom_info(repo_of(path, group), group, artifact, version)
         declared, shown, unknown = None, None, ""
         if licenses:

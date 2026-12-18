@@ -157,11 +157,25 @@ class MavenTest(unittest.TestCase):
                 "   org.example:opt:jar:2.0:runtime:/r/opt.jar (optional) -- module opt\n"
                 "   org.example:native:jar:linux-x86_64:3.0:runtime:/r/native.jar\n"
                 "   org.example:bom:pom:1.0:compile:/r/bom.pom\n"
-                "   none\n\n   not part of a block\n")
-        self.assertEqual([("org.example", "lib", "jar", "1.0", "/r/lib.jar"),
-                          ("org.example", "auto", "jar", "1.0", "/r/auto.jar"),
-                          ("org.example", "opt", "jar", "2.0", "/r/opt.jar"),
-                          ("org.example", "native", "jar", "3.0", "/r/native.jar")], tpn.parse_maven_list(text))
+                "   none\n\n")
+        self.assertEqual([("org.example", "lib", "", "1.0", "/r/lib.jar"),
+                          ("org.example", "auto", "", "1.0", "/r/auto.jar"),
+                          ("org.example", "opt", "", "2.0", "/r/opt.jar"),
+                          ("org.example", "native", "linux-x86_64", "3.0", "/r/native.jar")],
+                         tpn.parse_maven_list(text))
+
+    def test_a_list_without_its_header_or_with_a_line_outside_it_fails(self):
+        # T1: a changed header or stray output used to give no packages, and `update` wrote empty notices.
+        for text, message in [
+            ("", "has no 'The following files have been resolved:' line"),
+            ("The files we found:\n   org.example:lib:jar:1.0:compile:/r/lib.jar\n", "outside"),
+            ("[INFO] something\nThe following files have been resolved:\n   org.example:lib:jar:1.0:compile:/r/l.jar\n",
+             "outside"),
+            ("The following files have been resolved:\n   org.example:lib:jar:1.0:compile:/r/l.jar\n\n   stray\n",
+             "outside"),
+        ]:
+            with self.subTest(text), self.assertRaisesRegex(tpn.NoticeError, message):
+                tpn.parse_maven_list(text)
 
     def test_a_resolved_line_that_does_not_parse_fails(self):
         with self.assertRaisesRegex(tpn.NoticeError, "odd"):
@@ -536,20 +550,24 @@ class MavenReaderTest(unittest.TestCase):
                 z.writestr(name, text)
         return path
 
-    def stand_in(self, root, jars):
-        listing = "The following files have been resolved:\n" + "".join(
-            f"   {g}:{a}:jar:{v}:compile:{p} -- module {a}\n" for g, a, v, p in jars)
+    def stand_in(self, root, jars, listing=None):
+        if listing is None:
+            listing = "The following files have been resolved:\n" + "".join(
+                f"   {j[0]}:{j[1]}:jar:{j[3] + ':' if len(j) > 4 else ''}{j[2]}:compile:{j[-1]} -- module {j[1]}\n"
+                for j in jars)
         write_tree(root, {"listing.txt": listing})
         script = os.path.join(root, "mvn")
-        write_tree(root, {"mvn": f"#!{sys.executable}\nimport sys\n"
-                                 "out = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('-DoutputFile='))\n"
-                                 f"open(out, 'w').write(open({os.path.join(root, 'listing.txt')!r}).read())\n"})
+        # A listing of "-" writes no file at all, as a goal that didn't run.
+        write = "" if listing == "-" else (
+            "out = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('-DoutputFile='))\n"
+            f"open(out, 'w').write(open({os.path.join(root, 'listing.txt')!r}).read())\n")
+        write_tree(root, {"mvn": f"#!{sys.executable}\nimport sys\n{write}"})
         os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR)
         return script
 
-    def read(self, root, jars):
+    def read(self, root, jars, listing=None):
         old = os.environ.get("MVN")
-        os.environ["MVN"] = self.stand_in(root, jars)
+        os.environ["MVN"] = self.stand_in(root, jars, listing)
         try:
             names = {"the apache software license, version 2.0": "Apache-2.0", "mit license": "MIT"}
             return tpn.read_maven(root, {}, names)
@@ -592,6 +610,57 @@ class MavenReaderTest(unittest.TestCase):
             self.assertNotEqual(before, after)
             with self.assertRaisesRegex(tpn.NoticeError, "its POM names no license"):
                 tpn.build("backend", self.read(root, [("org.example", "bare", "1.0", bare)]), {}, ALLOWED, TEXTS)
+
+
+class MavenListTest(MavenReaderTest):
+    """T1, T8, T10: what the Maven reader refuses, and classifiers."""
+
+    def test_no_list_file_fails(self):
+        with tempfile.TemporaryDirectory() as root, self.assertRaisesRegex(tpn.NoticeError, "wrote no list"):
+            self.read(root, [], listing="-")
+
+    def test_no_artifacts_while_the_pom_has_runtime_dependencies_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {"pom.xml": '<project xmlns="http://maven.apache.org/POM/4.0.0"><dependencies>'
+                                         "<dependency><groupId>g</groupId><artifactId>t</artifactId>"
+                                         "<scope>test</scope></dependency></dependencies></project>"})
+            self.assertEqual([], self.read(root, [], listing="The following files have been resolved:\n   none\n"))
+            write_tree(root, {"pom.xml": '<project xmlns="http://maven.apache.org/POM/4.0.0"><dependencies>'
+                                         "<dependency><groupId>g</groupId><artifactId>a</artifactId></dependency>"
+                                         "</dependencies></project>"})
+            with self.assertRaisesRegex(tpn.NoticeError, "listed no runtime artifacts"):
+                self.read(root, [], listing="The following files have been resolved:\n   none\n")
+
+    def test_two_classifiers_of_one_artifact_are_two_rows(self):
+        with tempfile.TemporaryDirectory() as root:
+            repo = os.path.join(root, "repo")
+            mit = "<licenses><license><name>MIT License</name></license></licenses>"
+            self.artifact(repo, "org.example", "natives", "1.0", mit)
+            base = tpn.pom_path(repo, "org.example", "natives", "1.0")[:-4]
+            jars = []
+            for c in ("linux", "macos"):
+                with zipfile.ZipFile(f"{base}-{c}.jar", "w") as z:
+                    z.writestr("META-INF/LICENSE", f"Copyright 2020 {c}\n" + MIT)
+                jars.append(("org.example", "natives", "1.0", c, f"{base}-{c}.jar"))
+            pkgs = self.read(root, jars)
+            self.assertEqual(["org.example:natives:linux", "org.example:natives:macos"], [p["ident"] for p in pkgs])
+            _, files = tpn.build("backend", pkgs, {}, ALLOWED, TEXTS)
+            self.assertIn("third-party-licenses/org.example/natives/linux@1.0/LICENSE", files)
+            self.assertIn("third-party-licenses/org.example/natives/macos@1.0/LICENSE", files)
+
+    def test_a_jar_in_the_boot_jar_that_the_list_misses_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            repo = os.path.join(root, "repo")
+            mit = "<licenses><license><name>MIT License</name></license></licenses>"
+            a = self.artifact(repo, "org.example", "a", "1.0", mit, {"META-INF/LICENSE": MIT})
+            os.makedirs(os.path.join(root, "target"))
+            with zipfile.ZipFile(os.path.join(root, "target", "app-0.1.jar"), "w") as z:
+                z.writestr("BOOT-INF/lib/a-1.0.jar", "")
+            self.assertEqual(1, len(self.read(root, [("org.example", "a", "1.0", a)])))
+            with zipfile.ZipFile(os.path.join(root, "target", "app-0.1.jar"), "a") as z:
+                z.writestr("BOOT-INF/lib/spring-boot-jarmode-tools-4.2.0.jar", "")
+            with self.assertRaisesRegex(tpn.NoticeError, "spring-boot-jarmode-tools-4.2.0.jar"):
+                self.read(root, [("org.example", "a", "1.0", a)])
 
 
 if __name__ == "__main__":
