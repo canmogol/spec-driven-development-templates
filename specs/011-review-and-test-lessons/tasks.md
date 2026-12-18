@@ -20,7 +20,7 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 
 ## Group 4 — Finish
 - [x] T009 Every script test, lint and the generated projects' checks locally; roadmap ticked (AC-01 to AC-08)
-- [ ] T010 CI green (AC-01 to AC-08)
+- [x] T010 CI green (AC-01 to AC-08)
 
 ## Traceability
 
