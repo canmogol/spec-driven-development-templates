@@ -92,7 +92,7 @@ The lead records the answers in `product/decisions.md` once the user confirms; u
 - [x] A generated project per stack: `check_generated.py`, and `third_party_notices.py check` after the part's install
 - [x] Each stack's `check.sh` where its toolchain is here (Java backend and CLI, Go, TypeScript, Rust, frontend)
 - [x] `release-check.sh` on a built CLI; the frontend's `npm run check` and browser checks
-- [ ] ruff, shellcheck, actionlint, action pins, source name, ci gate, inventory totals, specs
+- [x] ruff, shellcheck, actionlint, action pins, source name, ci gate, inventory totals, specs
 - [ ] CI green
 
 ## Risks
