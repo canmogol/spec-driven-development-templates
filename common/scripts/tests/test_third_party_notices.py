@@ -149,6 +149,79 @@ class KnownLicenseTest(unittest.TestCase):
         self.assertIsNone(self.known(read_text("Apache-2.0.txt") + "\nAdditional restriction: no commercial use.\n"))
 
 
+class LoopholeTest(unittest.TestCase):
+    """T3: text that changes a license's terms is never taken for the known license."""
+
+    def known(self, text):
+        return tpn.known_license(text, TEXTS)
+
+    def test_a_restriction_in_a_hole_is_not_mit(self):
+        restricted = MIT.replace("THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE",
+                                 "THE AUTHORS OR\nCOPYRIGHT HOLDERS (THE SOFTWARE SHALL NOT BE USED BY ANY MILITARY)"
+                                 " BE LIABLE")
+        self.assertNotEqual(restricted, MIT)
+        self.assertIsNone(self.known(restricted))
+        long_hole = MIT.replace("THE AUTHORS OR\nCOPYRIGHT HOLDERS", "ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN")
+        self.assertIsNone(self.known(long_hole))
+
+    def test_a_restriction_on_a_copyright_line_is_not_mit(self):
+        for line in ("Copyright (c) 2020 Ada Lovelace. THE SOFTWARE SHALL NOT BE USED BY ANY MILITARY.",
+                     "Copyright (c) 2020 Ada Lovelace. Commercial redistribution prohibited.",
+                     "(c) 2020 Ada; the software may not be sold"):
+            with self.subTest(line):
+                self.assertIsNone(self.known(MIT.replace("Copyright (c) 2020 Ada Lovelace", line)))
+        self.assertEqual("MIT", self.known(MIT.replace("Copyright (c) 2020 Ada Lovelace",
+                                                       "Copyright (c) 2020 Ada Inc. All rights reserved.")))
+
+    def test_a_copyright_line_after_the_body_is_not_dropped(self):
+        self.assertIsNone(self.known(MIT + "\nCopyright 2021 Ada, for use on weekdays only\n"))
+        self.assertIsNone(self.known(MIT + "\nCopyright 2021 Ada\n"))
+
+    def test_a_filled_in_apache_appendix_is_still_apache(self):
+        full = read_text("Apache-2.0.txt").replace("Copyright [yyyy] [name of copyright owner]", "Copyright 2015 Ada")
+        self.assertEqual("Apache-2.0", self.known(full))
+
+
+class ReviewedFilesTest(unittest.TestCase):
+    """T2: an exception that gives the license of a package with none found records the files it was reviewed for."""
+
+    def test_the_exception_needs_the_hash_and_fails_when_the_files_change(self):
+        odd = {"LICENSE": "You may use this on Tuesdays.\n"}
+        digest = tpn.files_sha256({k: v.encode() for k, v in odd.items()})
+        exc = {"exceptions": {"odd": {"license": "MIT", "why": "the author says MIT, see x"}}}
+        with self.assertRaisesRegex(tpn.NoticeError, f'"sha256": "{digest}"'):
+            build([pkg("odd", declared=None, files=odd, unknown="not known")], exc)
+        exc["exceptions"]["odd"]["sha256"] = digest
+        self.assertIn("| `odd` | 1.0.0 | MIT |", build([pkg("odd", declared=None, files=odd, unknown="x")], exc)[0])
+        changed = {"LICENSE": "You may use this on Tuesdays and Fridays.\n"}
+        with self.assertRaisesRegex(tpn.NoticeError, "its license files changed"):
+            build([pkg("odd", declared=None, files=changed, unknown="x")], exc)
+
+
+class FilesTest(unittest.TestCase):
+    """T13: license files are copied byte for byte, and never through a link or from outside the package."""
+
+    def test_bytes_are_copied_unchanged(self):
+        with tempfile.TemporaryDirectory() as root:
+            raw = b"Copyright 2020 Ada\r\nLicense \xff\xfe text without a newline"
+            with open(os.path.join(root, "LICENSE"), "wb") as f:
+                f.write(raw)
+            files = tpn.package_files(root)
+            _, out = build([pkg("lib", files=files)])
+            self.assertEqual(raw, out["third-party-licenses/lib@1.0.0/LICENSE"])
+
+    def test_a_link_or_a_path_outside_the_package_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "pkg"))
+            write_tree(root, {"secret.txt": "not a license\n"})
+            os.symlink(os.path.join(root, "secret.txt"), os.path.join(root, "pkg", "LICENSE"))
+            with self.assertRaisesRegex(tpn.NoticeError, "is a link"):
+                tpn.package_files(os.path.join(root, "pkg"))
+            os.remove(os.path.join(root, "pkg", "LICENSE"))
+            with self.assertRaisesRegex(tpn.NoticeError, "outside"):
+                tpn.package_files(os.path.join(root, "pkg"), ["../secret.txt"])
+
+
 class MavenTest(unittest.TestCase):
     def test_the_list_parser_reads_every_form_and_skips_poms(self):
         text = ("The following files have been resolved:\n"
@@ -200,7 +273,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("[third-party-licenses/MIT.txt](third-party-licenses/MIT.txt)", md)
         self.assertIn("[third-party-licenses/lib@1.0.0/LICENSE](third-party-licenses/lib@1.0.0/LICENSE)", md)
         self.assertEqual({"third-party-licenses/MIT.txt", "third-party-licenses/lib@1.0.0/LICENSE"}, set(files))
-        self.assertEqual(MIT, files["third-party-licenses/lib@1.0.0/LICENSE"])
+        self.assertEqual(MIT.encode(), files["third-party-licenses/lib@1.0.0/LICENSE"])
 
     def test_a_notice_file_is_carried_whole_in_a_longer_fence(self):
         notice = "Lib\n~~~~~\nnot the end\n"
@@ -248,7 +321,8 @@ class BuildTest(unittest.TestCase):
         self.assertIn("third-party-licenses/EPL-2.0.txt", files)
         with self.assertRaisesRegex(tpn.NoticeError, "now says 'GPL-3.0-only'"):
             build([pkg("epl", declared="GPL-3.0-only")], exc)
-        # A package with no license found takes the exception's.
+        # A package with no license found takes the exception's, for the files it was reviewed for.
+        exc["exceptions"]["epl"]["sha256"] = tpn.files_sha256({"LICENSE": MIT.encode()})
         md, _ = build([pkg("epl", declared=None, unknown="x")], exc)
         self.assertIn("| `epl` | 1.0.0 | EPL-2.0 |", md)
 
@@ -477,7 +551,8 @@ class GoReaderTest(unittest.TestCase):
         pkgs = tpn.read_go(self.app(["example.com/odd"]), {"main": "."}, TEXTS)
         with self.assertRaisesRegex(tpn.NoticeError, "isn't a license text this script knows"):
             tpn.build("cli", pkgs, {}, ALLOWED, TEXTS)
-        exc = {"exceptions": {"example.com/odd": {"license": "MIT", "why": "the author relicensed it, see x"}}}
+        exc = {"exceptions": {"example.com/odd": {"license": "MIT", "why": "the author relicensed it, see x",
+                                                  "sha256": tpn.files_sha256(pkgs[0]["files"])}}}
         self.assertIn("| `example.com/odd` | v1.0.0 | MIT |", tpn.build("cli", pkgs, exc, ALLOWED, TEXTS)[0])
 
     def test_a_new_dependency_changes_the_output(self):

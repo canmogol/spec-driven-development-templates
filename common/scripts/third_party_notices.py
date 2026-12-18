@@ -30,10 +30,12 @@ target triples); `built-in` (rows for what the toolchain compiles in: name, vers
 `allow` with `why` for a license allowed for that row only); and
 `exceptions`: per package (`group:artifact`, module path, crate or npm name), `license` (the license as reviewed;
 the check fails when the package's own changes), `allow` (license ids allowed for this package only) and `why`;
-`license` and `why` are needed.
+`license` and `why` are needed, and `sha256` (of the license files reviewed) when the package's own files give no
+license.
 
 Exit codes: 0 up to date (check) or written (update), 1 out of date or a license problem, 2 bad usage.
 """
+import hashlib
 import json
 import os
 import re
@@ -175,19 +177,49 @@ def text_ids(license_id):
 
 # --- known license texts -----------------------------------------------------------------------------------------
 
+# Words that make terms: a copyright line or a hole holding one of them is license text, never a name.
+TERMS = re.compile(r"\b(?:shall|not|use|used|may|must)\b", re.IGNORECASE)
+# The end of a copyright holder's sentence; "Inc." and its kind don't end it.
+HOLDER_END = re.compile(r"(?<!\bInc)(?<!\bLtd)(?<!\bCo)(?<!\bCorp)(?<!\bLLC)[.;]\s+(?=\S)")
+RESERVED = re.compile(r"(?i)^all rights reserved\.?$")
+
+
+def copyright_rest(line):
+    """What a copyright line holds after its holder; None when it is only the notice (and "All rights
+    reserved."). A line with words of terms in it is kept whole."""
+    if TERMS.search(line):
+        return line
+    m = HOLDER_END.search(line)
+    if not m:
+        return None
+    rest = line[m.end():].strip()
+    return None if RESERVED.match(rest) else rest
+
+
 def normalize(text):
-    """Lower case words only, one space apart; copyright and "all rights reserved" lines dropped."""
-    kept = []
+    """Lower case words only, one space apart. Before the license body (its first line of five words or more), the
+    titles stay and copyright and "all rights reserved" lines are dropped, up to the end of the holder; after it,
+    every line counts."""
+    kept, body = [], False
     for line in text.replace("\r\n", "\n").split("\n"):
         s = line.strip().lstrip("*#/-").strip()
-        if COPYRIGHT.match(s) or re.match(r"(?i)^all rights reserved\.?$", s):
-            continue
+        if not body and s:
+            if COPYRIGHT.match(s):
+                rest = copyright_rest(s)
+                if rest is None:
+                    continue
+                s = rest
+            elif RESERVED.match(s):
+                continue
+            if len(s.split()) >= 5:
+                body = True
         kept.append(s)
     words = re.sub(r"[^a-z0-9]+", " ", " ".join(kept).lower().replace("&", " and "))
     return " ".join(words.split())
 
 
-HOLE = r"(?: \S+){0,25}?"
+# A name the license text leaves open ("the authors or copyright holders"): at most eight words, none of terms.
+HOLE = r"(?: (?!(?:shall|not|use|used|may|must)\b)\S+){0,8}?"
 # Optional bullets and clause numbers before a clause: "1.", "(a)", "*" are gone after normalize but numbers stay.
 NUM = r"(?: (?:\d|[a-c]))?"
 TEMPLATES = {
@@ -236,7 +268,8 @@ _BSD_TAIL = (r" this software is provided by" + HOLE + r" as is and any express 
              r" liability whether in contract strict liability or tort including negligence or otherwise arising in"
              r" any way out of the use of this software even if advised of the possibility of such damage")
 TEMPLATES["BSD-2-Clause"] = _BSD_HEAD + _BSD_TAIL
-TEMPLATES["BSD-3-Clause"] = (_BSD_HEAD + NUM + r" neither the name of" + HOLE + r" may be used to endorse or"
+TEMPLATES["BSD-3-Clause"] = (_BSD_HEAD + NUM + r" neither the name of" + HOLE + r"(?: nor the names of" + HOLE +
+                             r")? may be used to endorse or"
                              r" promote products derived from this software without specific prior written"
                              r" permission" + _BSD_TAIL)
 # Apache-2.0's terms, from section 1 to the end of section 9, and its appendix, read from the license text in
@@ -269,7 +302,10 @@ def known_license(text, texts_dir):
         terms, appendix = apache
         head = r" (?:apache license )?(?:version 2 0 )?(?:january 2004 )?(?:https? www apache org licenses )?"
         # After section 9: nothing, the end line, or the end line and the appendix as the license has it.
-        tail = rf"(?: {re.escape(APACHE_APPENDIX)}(?: {re.escape(appendix[len(APACHE_APPENDIX):].strip())})?)?"
+        # The appendix's sample copyright line may be filled in with the holder's name.
+        sample = re.escape("copyright yyyy name of copyright owner")
+        rest = re.escape(appendix[len(APACHE_APPENDIX):].strip()).replace(sample, "copyright" + HOLE)
+        tail = rf"(?: {re.escape(APACHE_APPENDIX)}(?: {rest})?)?"
         if re.fullmatch(head + re.escape(terms) + tail, words):
             return "Apache-2.0"
     return None
@@ -290,18 +326,39 @@ def run(cmd, cwd, env=None):
 
 
 def package_files(folder, extra=()):
-    """{name: text} for the license, notice and copying files at the top of a package folder, and `extra` paths."""
+    """{name: bytes} for the license, notice and copying files at the top of a package folder, and `extra` paths
+    (cargo's license-file). A link, or a path that leads out of the folder, fails: nothing outside the package is
+    copied."""
     files = {}
     if not os.path.isdir(folder):
         return files
+    real = os.path.realpath(folder)
     names = [n for n in sorted(os.listdir(folder)) if LICENSE_NAME.match(n)]
     for name in [*names, *extra]:
-        path = os.path.normpath(os.path.join(folder, name))
-        rel = os.path.relpath(path, folder).replace(os.sep, "/")
-        if rel.startswith("../") or not os.path.isfile(path):
-            continue
-        files[rel] = read(path)
+        path = os.path.join(folder, name)
+        rel = os.path.relpath(os.path.normpath(path), folder).replace(os.sep, "/")
+        if os.path.islink(path):
+            raise NoticeError(f"{folder}: {name} is a link; a license file is copied only from the package itself")
+        if rel.startswith("../") or os.path.commonpath([real, os.path.realpath(path)]) != real:
+            raise NoticeError(f"{folder}: {name} is outside the package")
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                files[rel] = f.read()
     return files
+
+
+def text_of(data):
+    """A file's bytes as text, for the Markdown and the checks; the copy keeps the bytes."""
+    return data.decode("utf-8", errors="replace").replace("\r\n", "\n") if isinstance(data, bytes) else data
+
+
+def files_sha256(files):
+    """One SHA-256 over a package's license files, names and bytes in name order."""
+    h = hashlib.sha256()
+    for name in sorted(files):
+        data = files[name] if isinstance(files[name], bytes) else files[name].encode()
+        h.update(name.encode() + b"\0" + str(len(data)).encode() + b"\0" + data)
+    return h.hexdigest()
 
 
 def copyrights(files, own=None):
@@ -310,7 +367,7 @@ def copyrights(files, own=None):
     for name in sorted(files):
         if own is not None and not own.match(name):
             continue
-        for line in files[name].splitlines():
+        for line in text_of(files[name]).splitlines():
             line = " ".join(line.split())
             if COPYRIGHT.match(line) and not TEMPLATE_LINE.search(line) and line not in lines:
                 lines.append(line)
@@ -324,6 +381,7 @@ def package(ident, version, declared, files, holder="", holder_from="", notices=
             shown=None, unknown=""):
     # Names from metadata lose their email addresses ("Ada <ada@example.org>"); the package's files stay unchanged.
     holder = ", ".join(n for n in (EMAIL.sub("", h).strip() for h in holder.split(", ")) if n)
+    files = {k: v.encode() if isinstance(v, str) else v for k, v in files.items()}
     return {"ident": ident, "version": version, "declared": declared, "files": files, "holder": holder,
             "holder_from": holder_from, "notices": notices, "own": own, "shown": shown, "unknown": unknown}
 
@@ -444,7 +502,7 @@ def jar_files(jar):
     with zipfile.ZipFile(jar) as z:
         for info in z.infolist():
             if not info.is_dir() and JAR_FILE.match(info.filename):
-                files[info.filename] = z.read(info).decode("utf-8", errors="replace").replace("\r\n", "\n")
+                files[info.filename] = z.read(info)
     return files
 
 
@@ -546,7 +604,7 @@ def read_go(part_dir, settings, texts_dir):
         for name, text in sorted(files.items()):
             if not GO_LICENSE.match(name):
                 continue
-            spdx = known_license(text, texts_dir)
+            spdx = known_license(text_of(text), texts_dir)
             if spdx is None:
                 unknown = f"its {name} isn't a license text this script knows"
                 ids = []
@@ -683,7 +741,7 @@ def load_settings(root, part):
     for name, exc in (settings.get("exceptions") or {}).items():
         if not isinstance(exc, dict) or not str(exc.get("why", "")).strip():
             raise NoticeError(f"{part}/{CONFIG}: the exception for {name} needs a `why`")
-        if set(exc) - {"license", "allow", "why"}:
+        if set(exc) - {"license", "allow", "why", "sha256"}:
             raise NoticeError(f"{part}/{CONFIG}: the exception for {name} has unknown keys")
         if not str(exc.get("license", "")).strip():
             raise NoticeError(f"{part}/{CONFIG}: the exception for {name} needs the `license` it was reviewed for")
@@ -727,6 +785,15 @@ def license_of(pkg, allowed, exceptions, part):
         if declared is not None and declared != exc["license"]:
             raise NoticeError(f"{part}: {ident} {pkg['version']} now says {declared!r}, but its exception in "
                               f"{part}/{CONFIG} was reviewed for {exc['license']!r}; check it again")
+        if declared is None:
+            # Nothing to compare the reviewed license with: the files it was read from are the record instead.
+            digest = files_sha256(pkg["files"])
+            if "sha256" not in exc:
+                raise NoticeError(f"{part}: the exception for {ident} gives its license, so it records the files it "
+                                  f'was reviewed for: add "sha256": "{digest}" in {part}/{CONFIG}')
+            if exc["sha256"] != digest:
+                raise NoticeError(f"{part}: {ident} {pkg['version']}: its license files changed since its exception "
+                                  f"was reviewed (now {digest}); check them again, then update its sha256")
         declared = exc["license"]
     if declared is None:
         raise NoticeError(f"{part}: {ident} {pkg['version']}: {pkg['unknown']}; check its license by hand and add "
@@ -740,7 +807,7 @@ def license_of(pkg, allowed, exceptions, part):
 
 
 def build(part, pkgs, settings, allowed, texts_dir):
-    """The Markdown file and {path relative to the part: text} of third-party-licenses/."""
+    """The Markdown file and {path relative to the part: bytes} of third-party-licenses/."""
     exceptions = settings.get("exceptions") or {}
     unused = set(exceptions) - {p["ident"] for p in pkgs}
     if unused:
@@ -748,12 +815,12 @@ def build(part, pkgs, settings, allowed, texts_dir):
                           f"{', '.join(sorted(unused))}; remove them")
     rows, notices, bundled, used, files = [], [], [], set(), {}
 
-    def add_file(rel, text):
+    def add_file(rel, data):
         clash = next((p for p in files if p.casefold() == rel.casefold()), None)
         if clash:
             # Case too: macOS's file system would keep only one of two names that differ in case.
             raise NoticeError(f"{part}: two files would be copied to {rel} ({clash}); rename one in the script")
-        files[rel] = text if text.endswith("\n") else text + "\n"
+        files[rel] = data
 
     for pkg in sorted(pkgs, key=lambda p: (p["ident"], p["version"])):
         declared, chosen = license_of(pkg, allowed, exceptions, part)
@@ -770,15 +837,16 @@ def build(part, pkgs, settings, allowed, texts_dir):
         shown = pkg["shown"] or cell(declared)
         rows.append(f"| `{pkg['ident']}` | {cell(pkg['version'])} | {shown} | {cell(who)} |")
         for name in sorted(pkg["files"]):
-            text = pkg["files"][name]
+            data = pkg["files"][name]
             if pkg["notices"].match(name):
+                text = text_of(data)
                 f = fence(text)
                 notices.append(f"### `{pkg['ident']}` {cell(pkg['version'])}: `{name}`\n\n"
                                f"{f}text\n{text.rstrip()}\n{f}\n")
                 continue
             inner = name[len("META-INF/"):] if name.startswith("META-INF/") else name
             rel = f"{FILES_DIR}/" + safe_path(f"{pkg['ident'].replace(':', '/')}@{pkg['version']}", inner)
-            add_file(rel, text)
+            add_file(rel, data)
             bundled.append(f"| `{pkg['ident']}` | `{name}` | [{rel}]({rel}) |")
     for row in settings.get("built-in") or []:
         ok = allowed | set(row.get("allow", []))
@@ -793,7 +861,8 @@ def build(part, pkgs, settings, allowed, texts_dir):
         if not os.path.isfile(src):
             raise NoticeError(f"no text for {spdx}: add {TEXTS}/{spdx}.txt (https://spdx.org/licenses/{spdx}.html)")
         rel = f"{FILES_DIR}/{safe_path(spdx)}.txt"
-        add_file(rel, read(src))
+        with open(src, "rb") as f:
+            add_file(rel, f.read())
         texts.append(f"| {spdx} | [{rel}]({rel}) |")
     built_in = [f"| {cell(r['name'])} | {cell(r['version'])} | {cell(r['license'])} | {cell(r['copyright'])} |"
                 for r in settings.get("built-in") or []]
@@ -860,7 +929,8 @@ def existing_files(part_dir):
     for dirpath, _dirs, filenames in os.walk(base):
         for name in filenames:
             full = os.path.join(dirpath, name)
-            found[os.path.relpath(full, part_dir).replace(os.sep, "/")] = read(full)
+            with open(full, "rb") as f:
+                found[os.path.relpath(full, part_dir).replace(os.sep, "/")] = f.read()
     return found
 
 
@@ -886,11 +956,11 @@ def update_part(root, part, md, files):
     base = os.path.join(part_dir, FILES_DIR)
     if os.path.isdir(base):
         shutil.rmtree(base)
-    for rel, text in files.items():
+    for rel, data in files.items():
         full = os.path.join(part_dir, *rel.split("/"))
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+        with open(full, "wb") as f:
+            f.write(data)
     with open(os.path.join(part_dir, NOTICES), "w", encoding="utf-8", newline="\n") as f:
         f.write(md)
     plural = "" if len(files) == 1 else "s"
