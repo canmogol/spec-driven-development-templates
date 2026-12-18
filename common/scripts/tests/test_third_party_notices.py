@@ -372,6 +372,31 @@ class SettingsTest(unittest.TestCase):
                     tpn.load_settings(root, "cli")
 
 
+class ReleaseTargetsTest(unittest.TestCase):
+    """Every target the CLI release builds is one the notices were read for."""
+
+    WORKFLOW = ("jobs:\n  build:\n    strategy:\n      matrix:\n        include:\n"
+                "          - target: linux-amd64\n            runner: ubuntu-24.04\n"
+                "          - target: linux-arm64\n            runner: ubuntu-24.04-arm\n")
+
+    def check(self, settings):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {".github/workflows/cli-release.yml": self.WORKFLOW})
+            tpn.check_release_targets(root, "cli", settings)
+
+    def test_targets_that_cover_the_release_pass(self):
+        self.check({"ecosystem": "go", "targets": ["linux/amd64", "linux/arm64"]})
+        self.check({"ecosystem": "cargo", "targets": ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]})
+        self.check({"ecosystem": "maven"})
+
+    def test_a_release_target_the_notices_miss_fails(self):
+        for settings in ({"ecosystem": "go", "targets": ["linux/amd64"]},
+                         {"ecosystem": "cargo", "targets": ["x86_64-unknown-linux-musl"]},
+                         {"ecosystem": "go"}):
+            with self.subTest(settings), self.assertRaisesRegex(tpn.NoticeError, "linux-arm64"):
+                self.check(settings)
+
+
 class MainTest(unittest.TestCase):
     """`check` and `update` against a stand-in build, as CI and a developer run them."""
 

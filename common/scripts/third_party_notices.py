@@ -932,8 +932,38 @@ def build(part, pkgs, settings, allowed, texts_dir):
     return "\n".join(md).rstrip("\n") + "\n", files
 
 
+RELEASE = os.path.join(".github", "workflows", "cli-release.yml")
+RELEASE_TARGET = re.compile(r"^\s*-?\s*target:\s*([A-Za-z0-9_-]+)\s*$", re.MULTILINE)
+ARCHES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
+
+
+def release_name(target, ecosystem):
+    """A go (GOOS/GOARCH) or cargo (triple) target as the release names it: linux-amd64, macos-arm64."""
+    if ecosystem == "go":
+        goos, _, goarch = target.partition("/")
+        return f"{'macos' if goos == 'darwin' else goos}-{goarch}"
+    arch = ARCHES.get(target.split("-")[0], target.split("-")[0])
+    os_name = "linux" if "-linux-" in target else "macos" if "-apple-darwin" in target else target
+    return f"{os_name}-{arch}"
+
+
+def check_release_targets(root, part, settings):
+    """The CLI's release builds only targets the notices were read for (go and cargo list per target)."""
+    path = os.path.join(root, RELEASE)
+    if part != "cli" or settings["ecosystem"] not in ("go", "cargo") or not os.path.isfile(path):
+        return
+    default = ["linux/amd64"] if settings["ecosystem"] == "go" else []
+    read_for = {release_name(t, settings["ecosystem"]) for t in settings.get("targets") or default}
+    released = [t.replace("darwin", "macos") for t in RELEASE_TARGET.findall(read(path))]
+    missing = [t for t in released if t not in read_for]
+    if missing:
+        raise NoticeError(f"{RELEASE} builds {', '.join(missing)}, but cli/{CONFIG}'s targets don't have "
+                          f"{'it' if len(missing) == 1 else 'them'}; add the target there and run update")
+
+
 def generate(root, part):
     settings = load_settings(root, part)
+    check_release_targets(root, part, settings)
     allowed, names = load_allowlist(root)
     part_dir = os.path.join(root, part)
     texts_dir = os.path.join(root, TEXTS)

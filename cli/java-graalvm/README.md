@@ -84,6 +84,10 @@ license isn't allowed.
 3. Every release archive carries them, and `install.sh` puts them in `share/doc/{{CLI_NAME}}` beside the binary's folder
    (`cli/docs/releasing.md`).
 
+4. The binary includes Native Image's runtime under the GraalVM Free Terms and Conditions (GFTC). They allow shipping
+   it free of charge, not distributing it for a fee: to sell the binary, build it with GraalVM Community Edition or
+   under another Oracle license, and change the built-in row in `third-party-notices.json`.
+
 ## Remove the sample
 
 The sample is the `hello` command. Once the first real command exists, remove it from these places (a test in
