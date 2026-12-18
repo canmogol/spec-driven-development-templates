@@ -208,6 +208,15 @@ class HolderPhraseTest(unittest.TestCase):
                                                   "Copyright 2015 Ada Lovelace\n   Copyright 2018 Example Org")
         self.assertEqual("Apache-2.0", self.known(two))
 
+    def test_apache_appendix_copyright_lines_with_c_symbol_or_no_year(self):
+        # R1: "(c)" became the word "c", which the appendix pattern didn't allow (futures-*, windows-sys).
+        for lines in ("Copyright (c) 2016 Alex Crichton", "Copyright © 2016 Ada Lovelace",
+                      "Copyright (c) Microsoft Corporation.",
+                      "Copyright (c) 2016 Alex Crichton\n   Copyright (c) 2017 The Tokio Authors"):
+            with self.subTest(lines):
+                text = read_text("Apache-2.0.txt").replace("Copyright [yyyy] [name of copyright owner]", lines)
+                self.assertEqual("Apache-2.0", self.known(text))
+
     def test_a_condition_where_a_name_goes_is_not_the_license(self):
         self.assertIsNone(self.known(BSD3.replace("PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
                                                   "PROVIDED BY THE COPYRIGHT HOLDERS FOR NONCOMMERCIAL PURPOSES ONLY")))

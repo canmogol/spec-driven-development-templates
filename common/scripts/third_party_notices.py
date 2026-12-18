@@ -354,7 +354,8 @@ def known_license(text, texts_dir):
         # After section 9: nothing, the end line, or the end line and the appendix as the license has it, its
         # sample copyright line filled in with one or more of the file's own copyright lines.
         before, _, after = appendix[len(APACHE_APPENDIX):].strip().partition("copyright yyyy name of copyright owner ")
-        lines = r"(?:copyright(?: \d+| present)* " + one_of([*holders, "yyyy name of copyright owner"]) + " )+"
+        # "(c)" is the word c once normalized; © is gone; the year may be missing.
+        lines = r"(?:copyright(?: c)?(?: \d+| present)* " + one_of([*holders, "yyyy name of copyright owner"]) + " )+"
         rest = re.escape(before) + lines + re.escape(after) if after else re.escape(before)
         tail = rf"(?: {re.escape(APACHE_APPENDIX)}(?: {rest})?)?"
         if re.fullmatch(head + re.escape(terms) + tail, words):
