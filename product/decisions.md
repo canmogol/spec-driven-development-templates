@@ -48,7 +48,7 @@ Last updated: 2026-12-18
 | D-035 | Each backend bounds slow requests, slow answers and idle connections with range-checked timeouts, as far as its server offers them | Accepted |
 | D-036 | A generated project uses the templates only when it is generated; nothing tracks or reports later template changes | Accepted |
 | D-037 | A code pull request can't merge until its description records an independent review with every finding answered; a CI check enforces it | Accepted |
-| D-038 | Dependabot's pull requests skip the `review` check, here and in every generated project, as they skip `attribution`; their tests, pins and lockfile checks still run | Accepted |
+| D-038 | Dependabot's pull requests skip the `review` check, here and in every generated project, on runs Dependabot itself triggered; anyone else's push or edit runs it; their tests, pins and lockfile checks still run | Accepted |
 | D-039 | This repository's deep-review areas are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the workflows' permissions and anything that downloads or runs a tool; everything else is reviewed normal | Accepted |
 
 ---
@@ -606,7 +606,8 @@ checks holds where a written rule gets skipped.
 **Decision.** Amends D-037 for one author: a pull request opened by `dependabot[bot]` skips the `review` check, in
 this repository's CI (the `ci` gate already lets `review` be skipped) and in a generated project's, on runs Dependabot
 itself triggered. A push to its branch or an edit of its description by anyone else runs the check, so code someone
-adds to a bump is reviewed; `attribution` follows the same rule. Its tests, pins and lockfile checks always run.
+adds to a bump is reviewed. `attribution` keeps skipping on the author alone, since it would check the description's
+quoted release notes. Its tests, pins and lockfile checks always run.
 
 **Why.** A dependency bump is code by the check's rule, so each one would wait for a recorded review that finds the
 release notes, not the project's code. `attribution` already skips them for the same reason: the project didn't write
