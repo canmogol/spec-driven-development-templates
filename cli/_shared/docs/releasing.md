@@ -55,8 +55,10 @@ sh install.sh --require-attestation          # or --version X.Y.Z, --dir DIR, --
 in, runs `gh attestation verify ARCHIVE --repo {{REPO}} --signer-workflow {{REPO}}/.github/workflows/cli-release.yml`.
 A failed check installs nothing. Without `gh` it warns and installs; `--require-attestation` refuses instead. With
 the binary it puts `README.md`, `LICENSE` and the license notices in `share/doc/{{CLI_NAME}}` beside the binary's
-folder (`~/.local/share/doc/{{CLI_NAME}}` by default; `--doc-dir` picks another); a doc folder it can't write only
-warns.
+folder (`~/.local/share/doc/{{CLI_NAME}}` by default), or in `DIR/{{CLI_NAME}}` with `--doc-dir DIR`. It writes them
+in a new folder and renames it into place, and never touches a `{{CLI_NAME}}` folder it didn't write. When the
+default folder can't be written it only warns; an explicit `--doc-dir` that can't be written refuses before anything
+is installed.
 
 By hand:
 

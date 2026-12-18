@@ -8,7 +8,7 @@ the stack's own `testing.md` rows.
 | Layer | What | Where | Runs |
 | --- | --- | --- | --- |
 | Release smoke run (CLI) | `cli/scripts/smoke.sh`: the built binary's help against `cli/testdata/golden/`, `--version`, text and JSON output, exit codes 0, 1 and 2 | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
-| Release pieces | `cli/scripts/release-check.sh`: archive layout and modes, the license notices with every file they link, reproducible archive, `SHA256SUMS`, `install.sh` from `file://` with no `gh`, a stand-in `gh` (verifies, refuses, logged out), `--require-attestation`, a tampered archive, a missing checksum line, `http://`; the docs in `share/doc/NAME`, and a doc folder that can't be written only warns | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
+| Release pieces | `cli/scripts/release-check.sh`: archive layout and modes, the license notices with every file they link, reproducible archive, `SHA256SUMS`, `install.sh` from `file://` with no `gh`, a stand-in `gh` (verifies, refuses, logged out), `--require-attestation`, a tampered archive, a missing checksum line, `http://`; the docs in `share/doc/NAME` or `--doc-dir DIR`/NAME (the files in DIR untouched, a folder NAME it didn't write refused, its own replaced), an explicit `--doc-dir` that can't be written refused, the default one only warned about, a relative `--dir` with `CDPATH` set | `cli/scripts/` | CI `cli` jobs, every PR; each release target |
 
 ## Checks
 

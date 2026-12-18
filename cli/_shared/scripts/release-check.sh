@@ -125,13 +125,55 @@ if [ -f "$docs/README.md" ] && cmp -s "$docs/THIRD-PARTY-NOTICES.md" "$work/unpa
   pass "docs installed in share/doc/$name"
 else fail "docs not installed in $docs: $(cat "$work/out")"; fi
 
-# A doc folder that can't be written (a file is in the way): the binary is installed, with a warning naming it.
+# An explicit --doc-dir that can't be written (a file is in the way): refused before anything is installed.
 : >"$work/in-the-way"
 run docs-unwritable - "file://$dist" --doc-dir "$work/in-the-way/doc"
-if [ $code = 0 ] && installed docs-unwritable && says "Installed" \
-  && says "warning: couldn't write the README, LICENSE and license notices to $work/in-the-way/doc"; then
-  pass "doc folder can't be written: installed, with a warning"
-else fail "doc folder can't be written: exit $code: $(cat "$work/err")"; fi
+if [ $code = 1 ] && ! installed docs-unwritable && says "can't write the docs to $work/in-the-way/doc/$name"; then
+  pass "--doc-dir that can't be written: refused"
+else fail "--doc-dir that can't be written: exit $code: $(cat "$work/err")"; fi
+
+# The default doc folder that can't be written (share is a file): installed, with a warning naming it.
+mkdir -p "$work/share-file" && : >"$work/share-file/share"
+run share-file/bin - "file://$dist"
+if [ $code = 0 ] && installed share-file/bin && says "Installed" \
+  && says "warning: couldn't write the README, LICENSE and license notices to $work/share-file/share/doc/$name"; then
+  pass "default doc folder can't be written: installed, with a warning"
+else fail "default doc folder can't be written: exit $code: $(cat "$work/err")"; fi
+
+# --doc-dir names a parent: the docs go to DIR/NAME, and the files already in DIR stay as they were.
+mkdir -p "$work/parent" && echo mine >"$work/parent/README.md" && echo mine >"$work/parent/LICENSE"
+run doc-parent - "file://$dist" --doc-dir "$work/parent"
+if [ $code = 0 ] && [ "$(cat "$work/parent/README.md" "$work/parent/LICENSE")" = "mine
+mine" ] && [ -f "$work/parent/$name/THIRD-PARTY-NOTICES.md" ] && [ ! -e "$work/parent/third-party-licenses" ]; then
+  pass "--doc-dir is a parent: DIR/$name, DIR's own files untouched"
+else fail "--doc-dir as a parent: exit $code: $(ls -A "$work/parent")"; fi
+
+# A second install replaces the folder it wrote: a file it no longer ships goes.
+mkdir -p "$work/parent/$name/third-party-licenses" && : >"$work/parent/$name/third-party-licenses/stale.txt"
+run doc-parent-again - "file://$dist" --doc-dir "$work/parent"
+if [ $code = 0 ] && [ ! -e "$work/parent/$name/third-party-licenses/stale.txt" ] \
+  && [ -f "$work/parent/$name/THIRD-PARTY-NOTICES.md" ]; then
+  pass "a second install replaces its own doc folder"
+else fail "a second install into its doc folder: exit $code: $(cat "$work/err")"; fi
+
+# A folder NAME that install.sh didn't write, and that isn't empty: refused, its files kept.
+mkdir -p "$work/occupied/$name" && echo keep >"$work/occupied/$name/notes.txt"
+run occupied-bin - "file://$dist" --doc-dir "$work/occupied"
+if [ $code = 1 ] && ! installed occupied-bin && [ "$(cat "$work/occupied/$name/notes.txt")" = keep ] \
+  && says "wasn't written by install.sh"; then
+  pass "a doc folder install.sh didn't write: refused, kept"
+else fail "a doc folder install.sh didn't write: exit $code: $(cat "$work/err")"; fi
+
+# A relative --dir with CDPATH set: the docs go beside that folder, not to a CDPATH match of the same name.
+mkdir -p "$work/here" "$work/decoy/relbin"
+set +e
+(cd "$work/here" && CDPATH="$work/decoy" PATH="$work/path" "$work/path/sh" "$dist/install.sh" \
+  --base-url "file://$dist" --dir relbin) >"$work/out" 2>"$work/err"
+code=$?
+set -e
+if [ $code = 0 ] && [ -f "$work/here/share/doc/$name/THIRD-PARTY-NOTICES.md" ] && [ ! -e "$work/decoy/share" ]; then
+  pass "CDPATH doesn't move the doc folder"
+else fail "CDPATH: exit $code: $(cat "$work/out" "$work/err")"; fi
 
 run no-gh-required - "file://$dist" --require-attestation
 if [ $code = 1 ] && ! installed no-gh-required && says "require-attestation"; then

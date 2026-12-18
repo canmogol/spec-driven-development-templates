@@ -8,12 +8,13 @@
 # Options:
 #   --version X.Y.Z         a release (default: the latest)
 #   --dir DIR               where the binary goes (default: ~/.local/bin; no sudo needed)
-#   --doc-dir DIR           where its README, LICENSE and license notices go (default: DIR/../share/doc/NAME)
+#   --doc-dir DIR           the folder its README, LICENSE and license notices go in, as DIR/NAME (default:
+#                           share/doc beside the binary's folder); one that can't be written refuses
 #   --repo OWNER/REPO       the GitHub repository (default: the one the release workflow wrote below)
 #   --require-attestation   refuse to install when the attestation can't be checked (no gh, or gh not logged in)
 #   --base-url URL          an https:// or file:// folder with the release files instead of GitHub (mirrors, tests)
 #
-# Exit codes: 0 installed, 1 refused or failed (nothing was installed), 2 bad options.
+# Exit codes: 0 installed, 1 refused or failed (nothing was installed, unless it says so), 2 bad options.
 set -eu
 
 # The release workflow writes the program's name (scripts/name.sh) and the repository here in the copy it publishes.
@@ -53,7 +54,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     --require-attestation) require=1; shift ;;
-    -h | --help) sed -n '2,16p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) usage "unknown option $1" ;;
   esac
 done
@@ -131,28 +132,69 @@ else
   die "gh attestation verify refused $archive; nothing was installed"
 fi
 
-# 3. Install: a new file next to the old one, then a rename, so a failed copy leaves the old binary.
 tar -C "$tmp" -xzf "$tmp/$archive"
-[ -f "$tmp/$name-$target/$name" ] || die "$archive has no $name-$target/$name; nothing was installed"
-mkdir -p "$dir"
-cp "$tmp/$name-$target/$name" "$dir/.$name.new"
+src="$tmp/$name-$target"
+[ -f "$src/$name" ] || die "$archive has no $name-$target/$name; nothing was installed"
+mkdir -p "$dir" || die "couldn't create $dir; nothing was installed"
+
+# 3. The docs, staged before anything is installed: README, LICENSE and the license notices go in DOC/NAME, written
+#    in a new folder beside it and renamed into place. A folder there that install.sh didn't write (no marker file)
+#    is never touched. An explicit --doc-dir that can't be written refuses; the default one only warns.
+if [ -n "$doc_dir" ]; then
+  explicit=1
+else
+  explicit=0
+  up=$(CDPATH='' cd -- "$dir/.." && pwd -P) || die "couldn't find the folder above $dir; nothing was installed"
+  doc_dir="$up/share/doc"
+fi
+doc="$doc_dir/$name"
+marker=.written-by-install.sh
+stage=""
+trap 'rm -rf "$tmp"; [ -z "$stage" ] || rm -rf "$stage"' EXIT INT TERM
+# True for a folder with nothing in it, by the shell's own globs (no ls: a failing ls would look empty).
+empty_dir() {
+  for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ ! -e "$entry" ] && [ ! -L "$entry" ] || return 1
+  done
+}
+stage_docs() {
+  if [ -e "$doc" ] && { [ ! -d "$doc" ] || { ! empty_dir "$doc" && [ ! -f "$doc/$marker" ]; }; }; then
+    echo "install.sh: $doc is there and wasn't written by install.sh"
+    return 1
+  fi
+  mkdir -p "$doc_dir" || return 1
+  stage=$(mktemp -d "$doc_dir/.$name-docs.XXXXXX") || return 1
+  for f in README.md LICENSE THIRD-PARTY-NOTICES.md; do
+    [ ! -f "$src/$f" ] || cp "$src/$f" "$stage/$f" || return 1
+  done
+  [ ! -d "$src/third-party-licenses" ] || cp -R "$src/third-party-licenses" "$stage/third-party-licenses" || return 1
+  : >"$stage/$marker"
+}
+docs=1
+if ! stage_docs >"$tmp/docs.txt" 2>&1; then
+  docs=0
+  if [ -n "$stage" ]; then rm -rf "$stage"; fi
+  stage=""
+  if [ "$explicit" = 1 ]; then
+    cat "$tmp/docs.txt" >&2
+    die "can't write the docs to $doc; nothing was installed"
+  fi
+fi
+
+# 4. Install: a new file next to the old one, then a rename, so a failed copy leaves the old binary.
+cp "$src/$name" "$dir/.$name.new"
 chmod 755 "$dir/.$name.new"
 mv -f "$dir/.$name.new" "$dir/$name"
 
-# 4. The docs: the licenses of what the binary is built from go with every copy. A doc folder that can't be written
-#    warns, naming it; the binary is installed either way.
-[ -n "$doc_dir" ] || doc_dir="$(cd "$dir/.." && pwd)/share/doc/$name"
-src="$tmp/$name-$target"
-install_docs() {
-  mkdir -p "$doc_dir" || return 1
-  for doc in README.md LICENSE THIRD-PARTY-NOTICES.md; do
-    [ ! -f "$src/$doc" ] || cp "$src/$doc" "$doc_dir/$doc" || return 1
-  done
-  rm -rf "$doc_dir/third-party-licenses" || return 1
-  [ ! -d "$src/third-party-licenses" ] || cp -R "$src/third-party-licenses" "$doc_dir/third-party-licenses"
-}
-docs=1
-install_docs 2>"$tmp/docs.txt" || docs=0
+# 5. The docs into place: the old folder (install.sh's own, or empty) out, the staged one in.
+if [ "$docs" = 1 ]; then
+  if { [ ! -e "$doc" ] || rm -rf "$doc"; } && mv "$stage" "$doc" 2>"$tmp/docs.txt"; then
+    stage=""
+  else
+    docs=0
+    [ "$explicit" = 0 ] || die "installed $dir/$name, but couldn't move its docs into $doc"
+  fi
+fi
 
 echo "Installed $("$dir/$name" --version 2>/dev/null || echo "$name") to $dir/$name"
 case ":${PATH:-}:" in
@@ -160,9 +202,9 @@ case ":${PATH:-}:" in
   *) echo "$dir isn't on your PATH; add it, for example: echo 'export PATH=\"$dir:\$PATH\"' >> ~/.profile" ;;
 esac
 if [ "$docs" = 1 ]; then
-  echo "Its README, LICENSE and license notices are in $doc_dir"
+  echo "Its README, LICENSE and license notices are in $doc"
 else
   cat "$tmp/docs.txt" >&2
-  echo "install.sh: warning: couldn't write the README, LICENSE and license notices to $doc_dir (--doc-dir picks" \
+  echo "install.sh: warning: couldn't write the README, LICENSE and license notices to $doc (--doc-dir picks" \
     "another folder); they are in the release archive too" >&2
 fi

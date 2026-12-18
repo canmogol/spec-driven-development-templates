@@ -415,7 +415,7 @@ found), carried over to every part a generated project ships.
 | Maven: the dependency plugin's runtime list parsed strictly, POM licenses through parents, copyright and NOTICE files from the jar's `META-INF` | stack: java | Done: the Maven reader; the Java CLI's POM pins the plugin |
 | A row for what the toolchain compiles in that no build file lists | type: cli | Done: Native Image (Java CLI), Go's and Rust's standard libraries and musl, in each stack's settings; Spring Boot's loader and Vite's helpers too |
 | The release archives carry the notices and every file they link, checked before release | type: cli | Done: `cli/_shared/scripts/package.sh`, `release-check.sh`; `cli-release.yml` runs `check` before building |
-| `install.sh` puts the notices beside the binary's folder (`share/doc/NAME`, or a folder given), and only warns when it can't write there | type: cli | Done: `cli/_shared/scripts/install.sh --doc-dir`, checked by `release-check.sh` |
+| `install.sh` puts the notices beside the binary's folder (`share/doc/NAME`, or `DIR/NAME` for a folder given), never touches a folder it didn't write, and only warns when the default one can't be written | type: cli | Done: `cli/_shared/scripts/install.sh --doc-dir`, checked by `release-check.sh` |
 | The web app's bundle carries the notices, served at `/third-party-notices.md` | stack: react-vite | Done: `frontend/react-vite/scripts/notices.ts`, `check-dist.ts`, a browser check |
 | A backend's container image carries the notices | type: backend | Left out: no image template yet; a backend keeps them in its folder (plan 012, Open questions) |
 | The Homebrew formula installs the notices | Source-only | The templates have no Homebrew formula |
