@@ -105,7 +105,9 @@ row, a `## D-NNN — <Title>` section (**Decision.**, **Why.**, **Rejected.**, *
    (`docs/testing/README.md`, Flaky tests). Then tick "CI green".
 6. Get the review (`docs/review.md`) of every pull request that changes more than docs: an agent or person that
    didn't write the change reviews it at the depth its risk calls for. The record and the findings go in the PR
-   description's `## Review` section, never as review comments. Fix or answer each finding on the branch; a change to
+   description's `## Review` section, never as review comments, in the plain format of `docs/review.md` (The report):
+   one `Reviewed at <sha>, depth <deep or normal>` line per round, a findings table whose every Status is
+   `fixed in <sha>` or `stands: <reason>`. Fix or answer each finding on the branch; a change to
    reviewed code is reviewed again. When two rounds in a row find a new problem in the same area, stop patching and
    write a simpler design for it (`docs/review.md`, Redesign). CI's `review` step (`scripts/guard.py check-review`)
    fails until the record is there, the newest review is at the head's code and every finding is answered; editing
@@ -123,8 +125,8 @@ hold:
 2. GitHub reports the PR `MERGEABLE` against the current `{{DEFAULT_BRANCH}}`. Conflicts are fixed on the branch.
 3. `tasks.md` is ticked, "CI green" included, and the local and manual checks the work needs have passed.
 4. Any PR it depends on is merged first (the order is in the PR description).
-5. The review is done at the head's code (a later change to reviewed code was reviewed again) and every finding is
-   fixed or answered in the description; the `review` step passes.
+5. The review is done at the head's code (a later change to reviewed code was reviewed again) and every finding's
+   status is `fixed in <sha>` or `stands: <reason>`; the `review` step passes.
 
 After a merge, merge `{{DEFAULT_BRANCH}}` into the other open PRs only where they now conflict. Never use `--admin`,
 never bypass a failing check, never merge by pushing to `{{DEFAULT_BRANCH}}`. Say what was merged.

@@ -28,27 +28,26 @@ Usage:
                                    CI: a PR body's `## Review` record, for the PR's commits BASE..HEAD
 
 check-review reads the PR's diff from the merge base to HEAD, renames as a deletion and an addition. Docs are regular,
-non-executable `*.md` files and files under `docs/`, but never `AGENTS.md` or `CLAUDE.md` (agents and the guard read
-them). A PR that changes docs only passes. Any other PR needs, in its `## Review` section (to the next `#` or `##`
-heading; `###` sub-headings stay in; HTML comments, an unclosed one too, and fenced code blocks left out):
+non-executable `*.md` files, but never `AGENTS.md`, `CLAUDE.md` or `SKILL.md` (anywhere) or a file under `.claude/`
+or `.github/`: agents and the guards read those. A PR that changes docs only passes. Any other PR needs a Review
+section in the strict, plain format of `docs/review.md`; anything ambiguous fails:
 
-| What | Rule |
-| --- | --- |
-| `Reviewed at <sha>, depth <deep|normal>` | At least one; each names one commit of BASE..HEAD, a known depth |
-| The newest of them (nearest HEAD) | No code changed between it and HEAD: the review covers the head's code |
-| A findings table (`ID`, `Severity`, `Problem` or `Finding` in the header) | Has a `Status` column; none not done |
+1. Exactly one `## Review` heading; the section runs to the next `#` or `##` heading.
+2. Plain text: no `<!--`, `-->`, ``` or `~~~`, no HTML tag (`<` and a letter or `/`), no line that starts with `>`,
+   four spaces or a tab.
+3. At least one `Reviewed at <sha>, depth <deep|normal>` line, each at the start of its line, naming one commit of
+   BASE..HEAD. None of the PR's code changed between the newest (nearest HEAD) and HEAD; code merged in from BASE
+   doesn't count.
+4. Tables are runs of lines with a `|`: rows start and end with `|`, a `| --- |` row comes second, a header cell is
+   `Status`, every row has the header's cell count.
+5. Each Status is `fixed in <sha>` (commits of BASE..HEAD, joined by `, ` or ` and `) or `stands: <reason>`.
 
-Not done: empty, `open`, `todo`, `TBD`, `pending`, `-`, `?`, `n/a` and the like (`NOT_DONE`), after code ticks,
-emphasis, surrounding punctuation and case are removed.
-
-Table rows may leave out the outer pipes; `\\|` is a pipe inside a cell. Exit 1 names each problem; 2 when the range
-can't be read.
+`\\|` is a pipe inside a cell. Exit 1 names each problem; 2 when a diff or the range can't be read.
 """
 import json
 import os
 import re
 import shlex
-import string
 import subprocess
 import sys
 
@@ -68,14 +67,12 @@ HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 PUSH_VALUE_OPTIONS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 MERGE_SETTING = re.compile(r"^merge:\s*(agent|person)\s*$", re.MULTILINE)
 API_WRITE_OPTIONS = {"-f", "-F", "--field", "--raw-field", "--input"}
-REVIEWED = re.compile(r"^\W*Reviewed at\b(.*)$", re.IGNORECASE)
-REVIEWED_LINE = re.compile(r"^\s*`?([0-9a-fA-F]{7,40})`?\s*,\s*depth\s+`?([A-Za-z-]+)`?\W*$")
+REVIEW_HEADING = re.compile(r"##\s+Review\s*")
+REVIEWED_LINE = re.compile(r"Reviewed at ([0-9a-fA-F]{7,40}), depth ([A-Za-z-]+)")
 DEPTHS = ("deep", "normal")
-NOT_DOCS = {"AGENTS.md", "CLAUDE.md"}
-COMMENT_OR_CODE = re.compile(r"(`+)[^`\n]*?\1|<!--.*?(?:-->|\Z)", re.DOTALL)
-FINDING_COLUMNS = {"id", "severity", "problem", "finding"}
-NOT_DONE = {"open", "todo", "to do", "tbd", "pending", "wip", "n/a", "na", "none", "unfixed", "not fixed",
-            "not done", "later"}
+NOT_DOCS = {"AGENTS.md", "CLAUDE.md", "SKILL.md"}
+NOT_DOCS_FOLDERS = (".claude/", ".github/")
+NOT_PLAIN = re.compile(r"<!--|-->|```|~~~|<[A-Za-z/]")
 
 
 def git_out(cwd, *args):
@@ -441,11 +438,10 @@ def check_text(path):
 
 
 def is_docs(mode, path):
-    """Docs: a regular, non-executable file that is `*.md`, under `docs/` or `CHANGELOG.md`, and isn't one an agent or
-    a guard reads for instructions or settings (`AGENTS.md`, `CLAUDE.md`, anywhere)."""
-    if mode != "100644" or os.path.basename(path) in NOT_DOCS:
+    """Docs: a regular, non-executable `*.md` file that no agent or guard reads for instructions or settings."""
+    if mode != "100644" or not path.endswith(".md") or os.path.basename(path) in NOT_DOCS:
         return False
-    return path.endswith(".md") or path.startswith("docs/")
+    return not path.startswith(NOT_DOCS_FOLDERS)
 
 
 def changed_code(cwd, a, b):
@@ -459,82 +455,61 @@ def changed_code(cwd, a, b):
         meta, path = fields[i].split(), fields[i + 1]
         if len(meta) < 2:
             continue
-        old, new = meta[0].lstrip(":"), meta[1]
-        sides = [m for m in (old, new) if m != "000000"]
+        sides = [m for m in (meta[0].lstrip(":"), meta[1]) if m != "000000"]
         if not all(is_docs(m, path) for m in sides):
             code.append(path)
     return code
 
 
-def body_lines(body):
-    """The body's lines without HTML comments (an unclosed one runs to the end) and fenced code blocks."""
-    out, fence = [], None
-    # A comment runs to its `-->` or the end; `<!--` inside an inline code span opens none.
-    text = COMMENT_OR_CODE.sub(lambda m: "" if m.group(0).startswith("<!--") else m.group(0), body)
-    for line in text.splitlines():
-        m = re.match(r"\s*(```+|~~~+)", line)
-        if fence:
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
-                fence = None
-        elif m:
-            fence = m.group(1)
-        else:
-            out.append(line)
-    return out
-
-
 def review_section(body):
-    """The lines of the body's `## Review` section (to the next `#` or `##` heading; `###` sub-headings stay in);
-    None when it has none."""
-    lines = body_lines(body)
-    for i, line in enumerate(lines):
-        if re.fullmatch(r"##\s+Review\s*#*\s*", line.strip()):
-            rest = lines[i + 1:]
-            end = next((j for j, s in enumerate(rest) if re.match(r"#{1,2}\s", s.strip())), len(rest))
-            return rest[:end]
-    return None
+    """(the lines of the one `## Review` section, to the next `#` or `##` heading, or None; problems)."""
+    lines = body.splitlines()
+    at = [i for i, line in enumerate(lines) if REVIEW_HEADING.fullmatch(line)]
+    if not at:
+        return None, ["no `## Review` section in the pull request's description (docs/review.md)"]
+    if len(at) > 1:
+        return None, [f"{len(at)} `## Review` headings; keep exactly one (docs/review.md)"]
+    above = "\n".join(lines[:at[0]])
+    fences = [line for line in lines[:at[0]] if re.match(r" {0,3}(```|~~~)", line)]
+    if above.count("<!--") != above.count("-->") or len(fences) % 2:
+        return None, ["a comment or code block opened above `## Review` isn't closed there, so it hides the section; "
+                      "close it before the heading"]
+    rest = lines[at[0] + 1:]
+    end = next((j for j, line in enumerate(rest) if re.match(r"#{1,2}(\s|$)", line)), len(rest))
+    return rest[:end], []
+
+
+def plain_problems(lines):
+    bad = [line for line in lines if NOT_PLAIN.search(line) or re.match(r"( {4}|\t)|\s*>", line)]
+    if bad:
+        return [f"keep the Review section plain: no HTML, comments, code blocks, quotes or indented code "
+                f"({bad[0].strip()!r})"]
+    return []
 
 
 def cells_of(line):
-    """A table row's cells: split on `|` but not on `\\|`, leading and trailing pipes optional."""
-    s = line.strip()
-    s = s[1:] if s.startswith("|") else s
-    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
-
-
-def is_separator(line):
-    return "-" in line and bool(re.fullmatch(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?", line.strip()))
+    """A table row's cells, split on `|` but not on `\\|`."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
 
 
 def tables(lines):
-    """(header cells in lower case, [row cells]) for each Markdown table: a row with a `|`, then a separator row."""
-    i = 0
-    while i < len(lines) - 1:
-        if re.search(r"(?<!\\)\|", lines[i]) and is_separator(lines[i + 1]):
-            header, rows, i = [c.lower() for c in cells_of(lines[i])], [], i + 2
-            while i < len(lines) and lines[i].strip() and re.search(r"(?<!\\)\|", lines[i]):
-                rows.append(cells_of(lines[i]))
-                i += 1
-            yield header, rows
-        else:
-            i += 1
-
-
-def status_word(cell):
-    """A Status cell without code ticks, emphasis, surrounding punctuation and case."""
-    s = re.sub(r"[`*_]", "", cell).strip().lower()
-    return s.strip(string.punctuation + " \u2013\u2014")
+    """Runs of lines that contain a `|`: each a table."""
+    run = []
+    for line in [*lines, ""]:
+        if "|" in line:
+            run.append(line)
+        elif run:
+            yield run
+            run = []
 
 
 def records(lines, commits):
-    """([(index in commits, sha, depth)] of the readable `Reviewed at` lines, [problems])."""
+    """([(index in commits, sha)] of the readable `Reviewed at` lines, [problems])."""
     found, problems = [], []
     for line in lines:
-        m = REVIEWED.match(line)
-        if not m:
+        if not line.startswith("Reviewed at"):
             continue
-        r = REVIEWED_LINE.match(m.group(1))
+        r = REVIEWED_LINE.fullmatch(line.strip())
         if not r:
             problems.append(f"can't read {line.strip()!r}: write `Reviewed at <sha>, depth <deep|normal>`")
             continue
@@ -548,27 +523,46 @@ def records(lines, commits):
         elif depth not in DEPTHS:
             problems.append(f"unknown depth {depth!r}: deep or normal (docs/review.md, Depth)")
         if len(matches) == 1:
-            found.append((matches[0], commits[matches[0]], depth))
+            found.append((matches[0], commits[matches[0]]))
     return found, problems
 
 
-def finding_problems(lines):
+def status_problem(status, commits):
+    """None when a Status cell is `fixed in <sha>[, <sha> and <sha>]` (commits of the PR) or `stands: <reason>`."""
+    if re.fullmatch(r"(?i:stands):\s*\S.*", status):
+        return None
+    m = re.fullmatch(r"(?i:fixed in) ([0-9a-fA-F]{7,40}(?:(?:, | and |, and )[0-9a-fA-F]{7,40})*)", status)
+    if not m:
+        return f"status {status!r}: write `fixed in <sha>` or `stands: <reason>`"
+    for sha in re.findall(r"[0-9a-fA-F]{7,40}", m.group(1)):
+        if len([c for c in commits if c.startswith(sha.lower())]) != 1:
+            return f"{sha} in {status!r} is not one commit of this pull request"
+    return None
+
+
+def table_problems(lines, commits):
     problems = []
-    for header, rows in tables(lines):
-        if not FINDING_COLUMNS & set(header):
+    for run in tables(lines):
+        if not all(line.startswith("|") and line.rstrip().endswith("|") for line in run):
+            problems.append("start and end every table row with |")
             continue
+        if len(run) < 2 or not re.fullmatch(r"\|(\s*:?-{3,}:?\s*\|)+", run[1].strip()):
+            problems.append(f"a table needs a header row, then a | --- | row: {run[0].strip()!r}")
+            continue
+        header = [c.lower() for c in cells_of(run[0])]
         if "status" not in header:
-            problems.append(f"a findings table ({' | '.join(header)}) has no Status column")
+            problems.append(f"every table in the Review section needs a Status column: {run[0].strip()!r}")
             continue
         at = header.index("status")
-        for cells in rows:
-            name = cells[0] or "a finding"
-            word = status_word(cells[at]) if at < len(cells) else ""
-            first = word.split()[0].strip(string.punctuation) if word.split() else ""
-            if not word:
-                problems.append(f"finding {name} has no status: `fixed in <sha>` or why it stands")
-            elif word in NOT_DONE or first in NOT_DONE:
-                problems.append(f"finding {name} is {word}: fix it (`fixed in <sha>`) or answer why it stands")
+        for line in run[2:]:
+            cells = cells_of(line)
+            name = cells[0] or "a row"
+            if len(cells) != len(header):
+                problems.append(f"{name} has {len(cells)} cells, the header {len(header)}")
+                continue
+            p = status_problem(cells[at], commits)
+            if p:
+                problems.append(f"{name}: {p}")
     return problems
 
 
@@ -583,22 +577,28 @@ def check_review(base, head, path):
     if not code:
         print("check-review: docs only; no review needed")
         return 0
+    commits = log.split()
     body = sys.stdin.read() if path == "-" else file_text(cwd, path)
-    lines = review_section(body)
-    if lines is None:
-        problems = ["no `## Review` section in the pull request's description (docs/review.md)"]
-    else:
-        found, problems = records(lines, log.split())
-        if not found and not problems:
+    lines, problems = review_section(body)
+    if lines is not None:
+        problems = plain_problems(lines)
+        found, more = records(lines, commits)
+        problems += more
+        if not found and not more:
             problems.append("no `Reviewed at <sha>, depth <deep|normal>` line in `## Review` (docs/review.md)")
         if found:
             # rev-list lists the newest commit first: the newest review is the one nearest the head.
             newest = min(found)[1]
-            after = changed_code(cwd, newest, head) or []
+            after = changed_code(cwd, newest, head)
+            if after is None:
+                print(f"guard: can't read {newest[:7]}..{head}; fetch the full history", file=sys.stderr)
+                return 2
+            # Only the PR's own code: files merged in from the base aren't this PR's change.
+            after = [f for f in after if f in code]
             if after:
                 problems.append(f"code changed after the review at {newest[:7]}: {', '.join(after[:5])}; review it "
                                 "again at the head and add a `Reviewed at` line for it")
-        problems += finding_problems(lines)
+        problems += table_problems(lines, commits)
     for p in problems:
         print(f"check-review: {p}")
     if problems:

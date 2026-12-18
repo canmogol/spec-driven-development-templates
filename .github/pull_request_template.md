@@ -6,14 +6,16 @@
 
 -
 
+<!-- The Review section is written by the reviewer, an agent or person who didn't write the change (common/docs/review.md, D-037),
+never as review comments; check-review fails CI until it is complete, and editing this description reruns it. Keep
+it plain: no HTML, comments, code blocks, quotes or indented lines. One line per round, at the commit reviewed:
+Reviewed at SHA, depth deep|normal. Every table has a Status column; each row's status is `fixed in <sha>` (commits
+of this PR, joined by ", " or " and ") or `stands: <reason>`; anything else, `open` included, fails. Docs only
+(`*.md` but AGENTS.md, CLAUDE.md, SKILL.md, .claude/ and .github/): write none (docs only) instead. -->
+
 ## Review
 
-<!-- Written by the reviewer, an agent or person who didn't write the change (common/docs/review.md, D-037); never
-as review comments. The review job fails until it is here; editing this description reruns it. Docs only (`*.md`,
-`docs/`, `CHANGELOG.md`): replace the lines below with `none (docs only)`. A finding's status is `open`, then
-`fixed in <sha>` or the reason it stands. -->
-
-Reviewed at <sha>, depth <deep or normal>
+Reviewed at SHA, depth normal
 
 | ID | Severity | Where | Problem | Status |
 | --- | --- | --- | --- | --- |

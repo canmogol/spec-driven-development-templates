@@ -8,16 +8,20 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
   the PR description records. The check can't prove who reviewed; it proves the record is there, names a commit of
   the PR, has a known depth and leaves no finding open (D-037).
 - `check-review` takes the PR's base and head commits and its body on stdin, like `check-commits` and `check-text`:
-  the changed files come from `git diff --name-only BASE...HEAD`, the PR's commits from `git rev-list BASE..HEAD`.
-  The `## Review` section is read up to the next `## ` heading, with `<!-- comments -->` removed, so the template's
-  guidance never counts as a record.
-- Docs only means every changed file is a regular, non-executable `*.md` or under `docs/`, and none is `AGENTS.md` or
-  `CLAUDE.md` (agents and the guard read them); renames count as a deletion plus an addition. Such a PR passes.
+  the changed files come from `git diff --raw --no-renames` between the merge base and the head, the PR's commits
+  from `git rev-list BASE..HEAD`.
+- The Review section has one strict, plain format (`common/docs/review.md`, The report), and anything ambiguous
+  fails. Two review rounds in a row found new ways to hide or fake a record in free Markdown (comments, fences,
+  emphasis, statuses that read as done), so by the redesign rule this spec adds, the check stopped parsing Markdown
+  the way GitHub does and accepts only plain lines and pipe tables, with an allowlist of statuses.
+- Docs only means every changed file is a regular, non-executable `*.md` file, and none is `AGENTS.md`, `CLAUDE.md`,
+  `SKILL.md` or under `.claude/` or `.github/` (agents and the guards read those); renames count as a deletion plus
+  an addition. Such a PR passes.
 - In a generated project the check is a step of the `common` job, which already runs on `edited` and is the required
   check (generated projects have no `ci` summary job, spec 008). Here it is a `review` job in `ci`'s `needs:`,
   skipped by design on pushes (`MAY_SKIP`), so this repository's own code PRs need the record too (AC-08).
 - `check_no_retries.py` reads only the places a retry is set: the test runners' config files and test files, the
-  `nextest.toml` profiles, Maven's `rerunFailingTestsCount` anywhere, and runner command lines (`playwright`,
+  `nextest.toml` profiles, Maven's `rerunFailingTestsCount` anywhere, Gradle's `maxRetries`, and runner command lines (`playwright`,
   `vitest`, `jest`, `nextest` with `--retries`/`--retry`) in package scripts, shell scripts and workflows. A value
   passes only when it is a literal `0`, so `process.env.CI ? 2 : 0` fails. `curl --retry` and Maven's resolver retries
   are not test retries and pass.
@@ -53,10 +57,12 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 
 | In the description | Rule |
 | --- | --- |
-| `Reviewed at <sha>, depth <deep or normal>` (sha in backticks or not) | At least one in `## Review`; each names a commit of BASE..HEAD (7 to 40 hex digits) and a depth `deep` or `normal` |
-| The newest `Reviewed at` commit | No code (anything but docs) changed between it and the head |
-| A findings table (`ID`, `Severity`, `Problem` or `Finding` in its header) | Has a `Status` column; no status empty or not done (`open`, `todo`, `TBD`, `pending`, `-`, `n/a`, ...) after ticks, emphasis and case are removed |
-| Fenced code blocks, HTML comments (an unclosed one to the end) | Ignored |
+| `## Review` | Exactly one heading; nothing opened above it (a comment, a fence) left open |
+| The section | Plain: no `<!--`, `-->`, fences, HTML tags, `>` quotes, lines indented four spaces or a tab |
+| `Reviewed at <sha>, depth <deep or normal>` | At least one, at the start of its line; each names a commit of BASE..HEAD (7 to 40 hex digits) |
+| The newest `Reviewed at` commit | None of the PR's code changed between it and the head; code merged in from the base doesn't count |
+| Every table in the section | Rows start and end with `\|`, a `\| --- \|` row second, a `Status` header cell, the header's cell count |
+| Every Status | `fixed in <sha>` (commits of the PR) or `stands: <reason>`; anything else fails |
 | `none (docs only)` | Only for a docs-only PR, which passes with or without it |
 
 ## Checks
@@ -71,7 +77,8 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 | Risk | Response |
 | --- | --- |
 | A record is written without a real review | Out of scope (spec): the check sees the record; `review.md` says who may review |
-| A later commit changes reviewed code | The check fails while code changed after the newest `Reviewed at` commit |
+| A later commit changes reviewed code | The check fails while the PR's code changed after the newest `Reviewed at` commit |
+| A record hidden or faked with Markdown GitHub renders differently | Only a plain section is accepted; statuses come from an allowlist (redesign after review rounds 1 and 2) |
 | A description edit reruns the whole workflow | Kept: a run that skipped jobs on `edited` would report the required check green for the head over a failed run; edits run in their own concurrency group, so they never cancel a run for new commits |
 | A retry set in a way the check doesn't read (a loop in a script, a plugin) | Named in `docs/testing/README.md` as out of its reach |
 | Dependabot PRs wait for a review | Intended (D-037); the reviewer edits the description |

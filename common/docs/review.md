@@ -18,7 +18,7 @@ Last updated: {{DATE}}
 | --- | --- | --- |
 | deep | <Areas from docs/threat-model.md> | Every changed line, every caller of changed code, and an attempt to break each trust boundary the change touches |
 | normal | Other code, tests, scripts, CI and the build | Every changed line; callers where behaviour changed |
-| none | Docs only: `*.md`, `docs/`, `CHANGELOG.md`; never `AGENTS.md`, `CLAUDE.md` or an executable file | No review; the description says `none (docs only)` |
+| none | Docs only (see The report): `*.md` files but the ones agents and guards read | No review; the description says `none (docs only)` |
 
 A change that touches a deep area is reviewed deep, however small. When in doubt, the deeper row.
 
@@ -42,32 +42,50 @@ A suspicion that can't be shown this way is a question for the author, not a fin
 
 ## The report
 
-The reviewer writes it into the pull request's `## Review` section, never as review comments:
+The reviewer writes it into the pull request's `## Review` section, never as review comments, in this exact, plain
+format, which `scripts/guard.py check-review` reads:
 
 ```text
+## Review
+
 Reviewed at 1a2b3c4, depth normal
+
+Reviewed at 5d6e7f8, depth normal
 
 | ID | Severity | Where | Problem | Status |
 | --- | --- | --- | --- | --- |
-| R1 | high | src/api.ts:42 | An empty name is stored; `POST /api/items {"name": ""}` returns 201 | open |
+| R1 | high | src/api.ts:42 | An empty name is stored; `POST /api/items {"name": ""}` returns 201 | fixed in 5d6e7f8 |
+| R2 | low | src/api.ts:50 | The error names the field `title`, the spec says `name` | stands: the spec is wrong; spec 004 fixes it |
+| R3 | medium | src/api.ts:61 | A name of 10,000 characters is stored | open |
 ```
+
+| Rule | Why |
+| --- | --- |
+| Exactly one `## Review` heading; the section runs to the next `#` or `##` heading | One record, no doubt which |
+| No HTML, comments, code blocks (fenced or indented 4 spaces), quotes (`>`) in the section | What the check reads is what a person sees |
+| One `Reviewed at <sha>, depth <deep or normal>` line per round, at the start of its line, the sha a commit of the PR | The newest one must be at the head's code: no code changed after it |
+| Every table has a `Status` column; every row starts and ends with `\|`, has the header's cell count | Rows can't hide |
+| A status is `fixed in <sha>` (commits of the PR, joined by `, ` or ` and `) or `stands: <reason>` | Anything else, `open` included, holds the merge |
 
 | Column | Holds |
 | --- | --- |
-| `Reviewed at` | The commit reviewed (a commit of the pull request) and the depth, `deep` or `normal` |
 | ID | `R1`, `R2`, … in order; a later round goes on numbering |
 | Severity | `high` (security, data loss, a wrong result users see), `medium` (a missed case, a rule broken), `low` (records, clarity) |
-| Status | `open`, then `fixed in <sha>` or the reason it stands (the author's answer, which the reviewer accepts) |
+| Status | `open` while it is new; then `fixed in <sha>` or `stands: <reason>` (the author's answer, which the reviewer accepts) |
+
+Docs only means every changed file is a regular, non-executable `*.md` file, but not `AGENTS.md`, `CLAUDE.md` or
+`SKILL.md` (anywhere) or a file under `.claude/` or `.github/`: agents and the guards read those. Such a pull request
+needs no review; its section says `none (docs only)`.
 
 ## After the review
 
 1. The author fixes each finding on the branch, with a test where a test can show it, and sets its status to
-   `fixed in <sha>`, or answers why it stands.
+   `fixed in <sha>`, or `stands: <reason>`.
 2. A fix that changes reviewed code is reviewed again: a new round, a new `Reviewed at` line at the new commit.
-   `check-review` fails while code (anything but docs) changed after the newest `Reviewed at` commit.
-3. The pull request may merge (step 7 of `AGENTS.md`) once the last round is at the head's code and no finding is
-   open. A status that says it isn't done (empty, open, todo, TBD, pending, `-`, n/a) counts as open.
-   `check-review` checks the record; the people involved keep it honest.
+   `check-review` fails while the pull request's own code changed after the newest `Reviewed at` commit; code merged
+   in from the default branch doesn't count.
+3. The pull request may merge (step 7 of `AGENTS.md`) once the last round is at the head's code and every status is
+   `fixed in` or `stands:`. `check-review` checks the record; the people involved keep it honest.
 
 ## Redesign
 

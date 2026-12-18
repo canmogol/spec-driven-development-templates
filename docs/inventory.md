@@ -395,6 +395,6 @@ of 2026-12-15.
 | The review recorded in the PR description (commit, depth, findings with status), never as review comments | common | Done: `common/.github/pull_request_template.md`, `## Review` |
 | The review record checked in CI; editing the description reruns it | common | Done: `common/scripts/guard.py check-review`, the `common` job (D-037) |
 | A flaky test fixed at its cause or recorded the day it's seen; CI never rerun to get past it | common | Done: `common/docs/testing/README.md`, Flaky tests |
-| No test runner set to retry (Playwright, Vitest, Jest, Surefire, Failsafe, nextest) | common | Done: `common/scripts/check_no_retries.py` |
+| No test runner set to retry (Playwright, Vitest, Jest, Surefire, Failsafe, Gradle, nextest) | common | Done: `common/scripts/check_no_retries.py` |
 | When to add contract, load, chaos, soak, differential, benchmark and model-based tests | common | Done: `common/docs/testing/README.md`, Other kinds of tests |
 | Load, chaos, soak and differential test code in each stack | common | Left out: what is worth testing depends on the project; the guidance says when to add each |

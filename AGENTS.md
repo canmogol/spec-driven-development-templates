@@ -31,7 +31,8 @@ project together. **The docs in this repo are the source of truth.**
    is conflict-free (D-006). Never commit on `master`, never push to it, never force-push.
 5. A pull request that changes more than docs is reviewed before it merges, as `common/docs/review.md` says, by an
    agent or person that didn't write it (D-037). The record (`Reviewed at <sha>, depth <deep or normal>`) and the
-   findings go in the description's `## Review` section, never as review comments; the `review` job
+   findings go in the description's `## Review` section, never as review comments, in the plain format of
+   `common/docs/review.md` (The report): every Status `fixed in <sha>` or `stands: <reason>`; the `review` job
    (`common/scripts/guard.py check-review`) fails until it is there with every finding answered. The deep areas here
    are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the
    workflows' permissions and anything that downloads or runs a tool.

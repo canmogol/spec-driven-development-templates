@@ -231,6 +231,8 @@ class AgentHookTest(unittest.TestCase):
 class ReviewTest(unittest.TestCase):
     """check-review against a real repository: main, then a branch with a docs commit and a code commit."""
 
+    TABLE = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.repo = self.tmp
@@ -252,90 +254,6 @@ class ReviewTest(unittest.TestCase):
         return subprocess.run(["git", "rev-parse", rev], cwd=self.repo, capture_output=True, text=True,
                               check=True).stdout.strip()
 
-    def code_commit(self, name="src/app.py"):
-        write_tree(self.repo, {name: "x = 2\n"})
-        git(self.repo, "add", name)
-        git(self.repo, "commit", "-q", "-m", "Change the code")
-        return self.sha("HEAD")
-
-    def review(self, body, head="HEAD"):
-        return run_script("guard.py", ["check-review", self.base, head, "-"], cwd=self.repo, stdin=body)
-
-    def fails(self, body, message):
-        code, out = self.review(body)
-        self.assertEqual(1, code, out)
-        self.assertIn(message, out)
-
-    def test_a_docs_only_pull_request_passes_without_a_review(self):
-        code, out = self.review("## Spec\n\nNone.\n")
-        self.assertEqual(0, code, out)
-        self.assertIn("docs only", out)
-
-    def test_a_code_pull_request_with_a_review_and_every_finding_answered_passes(self):
-        head = self.code_commit()
-        for record in (f"Reviewed at {head}, depth normal", f"Reviewed at `{head[:7]}`, depth deep",
-                       f"Reviewed at {self.docs[:10]}, depth normal\n\nReviewed at {head[:8]}, depth deep"):
-            body = (f"## What changed\n\n- x\n\n## Review\n\n{record}\n\n"
-                    "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
-                    f"| R1 | high | src/app.py:1 | Wrong value | fixed in {head[:7]} |\n"
-                    "| R2 | low | src/app.py:1 | Name | Stands: the name is the spec's |\n\n## Checklist\n")
-            code, out = self.review(body)
-            self.assertEqual(0, code, record + out)
-            self.assertIn("reviewed", out)
-
-    def test_a_code_pull_request_without_a_review_fails(self):
-        self.code_commit()
-        self.fails("## Review\n\nnone (docs only)\n", "no `Reviewed at <sha>, depth <deep|normal>` line")
-        self.fails("## What changed\n\nReviewed at abc, depth normal\n", "no `## Review` section")
-        self.fails("", "no `## Review` section")
-        # The template's own guidance, in a comment, isn't a record.
-        self.fails(f"## Review\n\n<!-- Reviewed at {self.docs}, depth normal -->\n", "no `Reviewed at")
-        # A record under another heading after the Review section doesn't count.
-        self.fails(f"## Review\n\n## Notes\n\nReviewed at {self.docs}, depth normal\n", "no `Reviewed at")
-
-    def test_a_sha_outside_the_pull_request_fails(self):
-        self.code_commit()
-        self.fails(f"## Review\n\nReviewed at {self.base}, depth normal\n", "is not a commit of this pull request")
-        self.fails("## Review\n\nReviewed at 0123456789abcdef, depth normal\n",
-                   "is not a commit of this pull request")
-        self.fails("## Review\n\nReviewed at <sha>, depth <deep or normal>\n", "can't read")
-
-    def test_an_unknown_depth_fails(self):
-        head = self.code_commit()
-        self.fails(f"## Review\n\nReviewed at {head}, depth quick\n", "unknown depth 'quick'")
-        self.fails(f"## Review\n\nReviewed at {head}, depth none\n", "depth none is for docs-only")
-
-    def test_a_finding_left_open_or_empty_fails(self):
-        head = self.code_commit()
-        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
-        for row, message in (("| R1 | high | a:1 | Bad | open |", "R1 is open"),
-                             ("| R1 | high | a:1 | Bad | Open |", "R1 is open"),
-                             ("| R2 | high | a:1 | Bad | |", "R2 has no status"),
-                             ("| R3 | high | a:1 | Bad |", "R3 has no status")):
-            self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}{row}\n", message)
-
-    def test_a_code_change_anywhere_outside_the_docs_needs_a_review(self):
-        for name in ("scripts/build.sh", ".github/workflows/ci.yml", "README.txt"):
-            with self.subTest(name=name):
-                self.code_commit(name)
-                self.fails("## Review\n\n", "no `Reviewed at")
-
-    def test_the_pull_request_template_has_the_section_check_review_reads(self):
-        head = self.code_commit()
-        with open(os.path.join(COMMON, ".github", "pull_request_template.md"), encoding="utf-8") as f:
-            template = f.read()
-        self.assertIn("\n## Review\n", template)
-        self.fails(template, "Reviewed at")
-        filled = template.replace("Reviewed at <sha>, depth <deep or normal>", f"Reviewed at {head}, depth normal")
-        self.assertNotEqual(template, filled)
-        code, out = self.review(filled)
-        self.assertEqual(0, code, out)
-
-    def passes(self, body):
-        code, out = self.review(body)
-        self.assertEqual(0, code, out)
-        return out
-
     def commit(self, files, message="More", mode=None):
         write_tree(self.repo, files)
         for name in files:
@@ -345,84 +263,201 @@ class ReviewTest(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", message)
         return self.sha("HEAD")
 
-    def test_the_newest_review_must_cover_the_heads_code(self):
-        first = self.code_commit()
-        record = f"## Review\n\nReviewed at {first}, depth normal\n"
-        self.passes(record)
-        self.commit({"docs/later.md": "More docs\n", "NOTES.md": "x\n"})
-        self.passes(record)
-        second = self.commit({"src/app.py": "x = 3\n"})
-        self.fails(record, "changed after the review at")
-        self.fails(record, "src/app.py")
-        # A new round at the head passes, whatever order the lines are in.
-        self.passes(f"## Review\n\nReviewed at {second[:7]}, depth deep\n\nReviewed at {first}, depth normal\n")
+    def code_commit(self, name="src/app.py", text="x = 2\n"):
+        return self.commit({name: text}, "Change the code")
 
-    def test_a_status_that_says_not_done_fails_however_it_is_written(self):
-        head = self.code_commit()
-        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
-        for status in ("`open`", "**open**", "_Open_", "open.", "Open: later", "todo", "TBD", "pending", "-", "—",
-                       "?", "n/a", "WIP"):
-            with self.subTest(status=status):
-                self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | high | a:1 | Bad | "
-                           f"{status} |\n", "R1")
-        for status in (f"fixed in `{head[:7]}`", "**Fixed** in abc1234", "Stands: the spec asks for it"):
-            with self.subTest(status=status):
-                self.passes(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | high | a:1 | Bad | "
-                            f"{status} |\n")
+    def review(self, body, head="HEAD"):
+        return run_script("guard.py", ["check-review", self.base, head, "-"], cwd=self.repo, stdin=body)
+
+    def fails(self, body, message):
+        code, out = self.review(body)
+        self.assertEqual(1, code, out)
+        self.assertIn(message, out)
+        return out
+
+    def passes(self, body):
+        code, out = self.review(body)
+        self.assertEqual(0, code, out)
+        return out
+
+    def record(self, sha, rows="", depth="normal"):
+        return (f"## What changed\n\n- x\n\n## Review\n\nReviewed at {sha}, depth {depth}\n\n{self.TABLE}{rows}\n"
+                "## Checklist\n")
+
+    # --- what is docs ------------------------------------------------------------------------------------------------
+
+    def test_a_docs_only_pull_request_passes_without_a_review(self):
+        self.assertIn("docs only", self.passes("## Spec\n\nNone.\n"))
 
     def test_what_counts_as_docs(self):
         self.commit({"src/old.py": "y = 1\n"}, "Add old")
-        base = self.base
+        start = self.sha("HEAD")
         cases = {
-            "a deleted code file": lambda: (os.remove(os.path.join(self.repo, "src/old.py")),
-                                            self.commit({}, "Delete")),
-            "code renamed to .md": lambda: (git(self.repo, "mv", "src/old.py", "src/old.md"),
-                                            self.commit({}, "Rename")),
-            "an executable .md": lambda: self.commit({"docs/run.md": "#!/bin/sh\n"}, mode=0o755),
+            "a deleted code file": lambda: (os.remove(os.path.join(self.repo, "src/old.py")), self.commit({})),
+            "code renamed to .md": lambda: (git(self.repo, "mv", "src/old.py", "src/old.md"), self.commit({})),
+            "an executable .md": lambda: self.commit({"notes/run.md": "#!/bin/sh\n"}, mode=0o755),
             "AGENTS.md": lambda: self.commit({"AGENTS.md": "merge: person\n"}),
             "a nested AGENTS.md": lambda: self.commit({"backend/AGENTS.md": "x\n"}),
             "CLAUDE.md": lambda: self.commit({"CLAUDE.md": "x\n"}),
+            "SKILL.md": lambda: self.commit({"skills/x/SKILL.md": "x\n"}),
+            "an agent file under .claude/": lambda: self.commit({".claude/agents/reviewer.md": "x\n"}),
+            "a file under .github/": lambda: self.commit({".github/copilot-instructions.md": "x\n"}),
+            "a non-Markdown file under docs/": lambda: self.commit({"docs/build.sh": "echo\n"}),
+            "a file with no extension": lambda: self.commit({"README": "x\n"}),
         }
         for name, change in cases.items():
             with self.subTest(case=name):
-                git(self.repo, "switch", "-q", "-C", "case", self.sha("001-thing"))
-                self.base = self.sha("001-thing")
+                git(self.repo, "switch", "-q", "-C", "case", start)
+                self.base = start
                 change()
                 self.fails("## Review\n\n", "no `Reviewed at")
-        self.base = base
 
-    def test_code_blocks_and_comments_are_not_records(self):
+    def test_a_code_change_anywhere_outside_the_docs_needs_a_review(self):
+        for name in ("scripts/build.sh", ".github/workflows/ci.yml", "README.txt"):
+            with self.subTest(name=name):
+                self.code_commit(name)
+                self.fails("## Review\n\n", "no `Reviewed at")
+
+    # --- the section --------------------------------------------------------------------------------------------------
+
+    def test_a_record_in_the_plain_format_passes(self):
         head = self.code_commit()
-        for body in (f"```\n## Review\n\nReviewed at {head}, depth normal\n```\n",
-                     f"## Review\n\n~~~text\nReviewed at {head}, depth normal\n~~~\n",
-                     f"## Review\n\n<!-- unclosed\nReviewed at {head}, depth normal\n"):
+        fix = self.commit({"docs/fix.md": "y\n"})
+        rows = (f"| R1 | high | src/app.py:1 | Wrong value, `a \\| b` | fixed in {head[:7]} |\n"
+                f"| R2 | low | src/app.py:1 | Two fixes | fixed in {head[:7]}, {fix[:8]} and {head} |\n"
+                "| R3 | low | src/app.py:1 | Name | stands: the name is the spec's |\n"
+                "| R4 | low | src/app.py:1 | Case | Stands: kept |\n")
+        body = self.record(head, rows).replace("## Review\n\n", "## Review\n\nProse is fine, `code` too.\n\n")
+        self.assertIn("reviewed", self.passes(body))
+        self.passes(self.record(head[:7], depth="deep"))
+
+    def test_the_review_heading_must_be_there_once(self):
+        head = self.code_commit()
+        self.fails("## What changed\n\nReviewed at abc1234, depth normal\n", "no `## Review` section")
+        self.fails("", "no `## Review` section")
+        self.fails(self.record(head) + "\n## Review\n\nMore\n", "2 `## Review` headings")
+        self.fails(self.record(head) + "\n```\n## Review\n```\n", "2 `## Review` headings")
+
+    def test_anything_but_plain_text_in_the_section_fails(self):
+        head = self.code_commit()
+        plain = "keep the Review section plain"
+        for extra in ("<!-- note -->", "\\<!-- hidden", "-->", "```", "~~~", "    ```", "    indented", "\tTab",
+                      "> quoted", "  > quoted", "<b>open</b>", "</details>", "a <details> b", "```a`b"):
+            with self.subTest(extra=extra):
+                self.fails(self.record(head).replace("\n\nReviewed at", f"\n\n{extra}\n\nReviewed at"), plain)
+
+    def test_the_reviewers_hidden_markdown_bodies_fail(self):
+        head = self.code_commit()
+        bodies = [
+            # An escaped comment opener: GitHub shows the text, a parser might hide it.
+            f"## Review\n\n\\<!--\n\nReviewed at {head}, depth normal\n",
+            # A comment opener inside a fence above the section.
+            f"```\n<!--\n```\n\n## Review\n\nReviewed at {head}, depth normal\n\n{self.TABLE}"
+            "| R1 | high | a:1 | x | open |\n",
+            # Inline code over a line break.
+            f"## Review\n\nReviewed at {head}, depth normal `\n<!-- `\n\n{self.TABLE}| R1 | high | a:1 | x | open |\n",
+            # A fence indented four spaces is code, not a fence.
+            f"## Review\n\n    ```\nReviewed at {head}, depth normal\n    ```\n",
+            # A fence with a backtick in its info string isn't a fence.
+            f"## Review\n\n```a`b\nReviewed at {head}, depth normal\n```\n",
+        ]
+        for body in bodies:
             with self.subTest(body=body):
-                self.fails(body, "check-review: no `")
-        # `<!--` in inline code opens no comment: the rows after it are still read.
-        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
-        self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | low | a:1 | An unclosed `<!--` | "
-                   "fixed in abc1234 |\n| R2 | low | a:1 | Bad | open |\n", "R2 is open")
-        # A finding table in a code block isn't read either.
-        self.passes(f"## Review\n\nReviewed at {head}, depth normal\n\n```\n| ID | Status |\n| --- | --- |\n"
-                    "| R1 | open |\n```\n")
+                code, out = self.review(body)
+                self.assertEqual(1, code, out)
 
-    def test_findings_tables_in_any_shape_are_read(self):
+    def test_a_section_hidden_by_a_comment_or_fence_opened_above_it_fails(self):
         head = self.code_commit()
-        record = f"## Review\n\nReviewed at {head}, depth normal\n\n"
-        self.fails(record + "| ID | Severity | Problem |\n| --- | --- | --- |\n| R1 | high | Bad |\n",
-                   "has no Status column")
-        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
-        self.passes(record + table + "| R1 | high | a:1 | `a \\| b` | fixed in abc1234 |\n")
-        self.fails(record + table + "| R1 | high | a:1 | `a \\| b` | open |\n", "R1 is open")
-        self.fails(record + "ID | Severity | Status\n--- | --- | ---\nR1 | high | open\n", "R1 is open")
-        self.fails(record + "### Round 2\n\n" + table + "| R2 | low | a:1 | Name | open |\n", "R2 is open")
-        # Tables without finding columns (an AC table, say) need no Status.
-        self.passes(record + "| AC | Proven by |\n| --- | --- |\n| AC-01 | |\n")
+        section = f"## Review\n\nReviewed at {head}, depth normal\n\n## Checklist\n"
+        for opener, closer in (("<!--", "-->"), ("```", "```"), ("~~~", "~~~"), ("  ```text", "```")):
+            with self.subTest(opener=opener):
+                self.fails(f"## What changed\n\n{opener}\n\n{section}\n{closer}\n", "above `## Review`")
+        # Balanced ones above the section are fine.
+        self.passes(f"<!-- a note -->\n\n```\ncode\n```\n\n{section}")
+
+    def test_the_review_lines(self):
+        head = self.code_commit()
+        self.fails(self.record(self.base), "is not a commit of this pull request")
+        self.fails(self.record("0123456789abcdef"), "is not a commit of this pull request")
+        self.fails("## Review\n\nReviewed at SHA, depth DEPTH\n", "can't read")
+        self.fails(self.record(head, depth="quick"), "unknown depth 'quick'")
+        self.fails(self.record(head, depth="none"), "depth none is for docs-only")
+        self.fails(f"## Review\n\n**Reviewed at** {head}, depth normal\n", "no `Reviewed at")
+        self.fails(f"## Review\n\n- Reviewed at {head}, depth normal\n", "no `Reviewed at")
+
+    def test_the_newest_review_must_cover_the_heads_code(self):
+        first = self.code_commit()
+        self.passes(self.record(first))
+        self.commit({"docs/later.md": "More docs\n", "NOTES.md": "x\n"})
+        self.passes(self.record(first))
+        second = self.code_commit(text="x = 3\n")
+        out = self.fails(self.record(first), "changed after the review at")
+        self.assertIn("src/app.py", out)
+        two = f"## Review\n\nReviewed at {second[:7]}, depth deep\n\nReviewed at {first}, depth normal\n\n{self.TABLE}"
+        self.passes(two)
+
+    def test_base_code_merged_in_after_the_review_needs_no_new_review(self):
+        head = self.code_commit()
+        git(self.repo, "switch", "-q", "main")
+        self.commit({"lib/other.py": "z = 1\n"}, "Other work on main")
+        git(self.repo, "switch", "-q", "001-thing")
+        git(self.repo, "merge", "-q", "--no-edit", "main")
+        self.base = self.sha("main")
+        self.passes(self.record(head))
+
+    def test_an_unreadable_diff_after_the_review_is_an_error(self):
+        head = self.code_commit()
+        self.code_commit(text="x = 4\n")
+        # The reviewed commit's tree is gone (a partial clone, say): its commits list, its diff can't be read.
+        tree = self.sha(head + "^{tree}")
+        os.remove(os.path.join(self.repo, ".git", "objects", tree[:2], tree[2:]))
+        code, out = self.review(self.record(head))
+        self.assertEqual(2, code, out)
 
     def test_an_unreadable_range_is_an_error(self):
         code, out = run_script("guard.py", ["check-review", "0" * 40, "HEAD", "-"], cwd=self.repo, stdin="")
         self.assertEqual(2, code, out)
         self.assertIn("fetch the full history", out)
+
+    # --- the tables ---------------------------------------------------------------------------------------------------
+
+    def test_every_status_outside_the_allowlist_fails(self):
+        head = self.code_commit()
+        for status in ("open", "`open`", "**open**", "Open.", "todo", "TBD", "pending", "-", "?", "n/a", "",
+                       "fixed later", "not yet", "in progress", "wontfix", "deferred", "✅", "done",
+                       "fixed in", "fixed in zzz", f"fixed in {self.base[:7]}", "fixed in 0123456789",
+                       f"fixed in `{head[:7]}`", f"**fixed** in {head[:7]}", "stands:", "stands", "stands:   "):
+            with self.subTest(status=status):
+                self.fails(self.record(head, f"| R1 | high | a:1 | Bad | {status} |\n"), "R1")
+
+    def test_every_table_needs_a_plain_status_column(self):
+        head = self.code_commit()
+        record = f"## Review\n\nReviewed at {head}, depth normal\n\n"
+        for table in ("| ID | Severity | Problem |\n| --- | --- | --- |\n| R1 | high | Bad |\n",
+                      "| **ID** | **Risk** | **Issue** |\n| --- | --- | --- |\n| R1 | high | Bad |\n",
+                      "| # | Risk | Issue |\n| --- | --- | --- |\n| 1 | high | Bad |\n",
+                      "| ID | **Status** |\n| --- | --- |\n| R1 | fixed in abc1234 |\n",
+                      "| AC | Proven by |\n| --- | --- |\n| AC-01 | |\n"):
+            with self.subTest(table=table):
+                self.fails(record + table, "Status")
+
+    def test_tables_in_any_other_shape_fail(self):
+        head = self.code_commit()
+        record = f"## Review\n\nReviewed at {head}, depth normal\n\n"
+        self.fails(record + "ID | Status\n--- | ---\nR1 | open\n", "start and end every table row with |")
+        self.fails(record + "| ID | Status |\n| R1 | fixed in x |\n", "header row, then a | --- | row")
+        self.fails(record + "| ID | Status |\n| --- | --- |\n| R1 | x | fixed in x |\n", "R1 has 3 cells")
+        self.fails(record + "### Round 2\n\n" + self.TABLE + "| R2 | low | a:1 | Name | open |\n", "R2")
+
+    def test_the_pull_request_template_has_the_section_check_review_reads(self):
+        head = self.code_commit()
+        with open(os.path.join(COMMON, ".github", "pull_request_template.md"), encoding="utf-8") as f:
+            template = f.read()
+        self.assertEqual(1, template.count("\n## Review\n"))
+        self.fails(template, "Reviewed at")
+        filled = template.replace("Reviewed at SHA, depth normal", f"Reviewed at {head}, depth normal")
+        self.assertNotEqual(template, filled)
+        self.passes(filled)
 
 
 class AgentSettingsTest(unittest.TestCase):
