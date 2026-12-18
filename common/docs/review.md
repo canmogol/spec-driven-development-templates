@@ -19,6 +19,7 @@ Last updated: {{DATE}}
 | deep | <Areas from docs/threat-model.md> | Every changed line, every caller of changed code, and an attempt to break each trust boundary the change touches |
 | normal | Other code, tests, scripts, CI and the build | Every changed line; callers where behaviour changed |
 | none | Docs only (see The report): `*.md` files but the ones agents and guards read | No review; the description says `none (docs only)` |
+| none | Dependabot's pull requests, while only Dependabot has pushed to them | No review; CI skips the check, and their tests, pins and lockfile checks still run. A push by anyone else (or an edit of the description) runs the check: review that change |
 
 A change that touches a deep area is reviewed deep, however small. When in doubt, the deeper row.
 

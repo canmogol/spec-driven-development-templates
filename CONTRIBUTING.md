@@ -54,7 +54,7 @@ ruff check scripts common/scripts
 | `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
 | `combined` | A generated project's contract replay, browser checks or CLI run against the real backend, per backend stack |
 | `attribution` | An attribution line in the PR's commits, title or body; skipped on pushes and Dependabot's pull requests |
-| `review` | A code pull request whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code (none of its code changed after it), a Review section that isn't plain, or a status other than `fixed in <sha>` or `stands: <reason>`; docs-only PRs pass; skipped on pushes; editing the description reruns it |
+| `review` | A code pull request whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code (none of its code changed after it), a Review section that isn't plain, or a status other than `fixed in <sha>` or `stands: <reason>`; docs-only PRs pass; skipped on pushes and on Dependabot's pull requests while only Dependabot pushed to them (D-038); editing the description reruns it |
 | `ci` | Any job above that didn't pass (`attribution` and `review` may be skipped); the lint job fails when a job is missing from its `needs:` (`scripts/check_ci_gate.py`, D-032) |
 
 Branch protection requires `ci` alone (`.github/required-checks`), so a new job counts once `ci` needs it.

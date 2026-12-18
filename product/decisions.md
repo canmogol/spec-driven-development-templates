@@ -3,7 +3,7 @@
 Decision log. Each entry records what was decided, why, and what was rejected.
 Status values: **Accepted**, **Proposed**, **Open**.
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ---
 
@@ -48,6 +48,8 @@ Last updated: 2026-12-17
 | D-035 | Each backend bounds slow requests, slow answers and idle connections with range-checked timeouts, as far as its server offers them | Accepted |
 | D-036 | A generated project uses the templates only when it is generated; nothing tracks or reports later template changes | Accepted |
 | D-037 | A code pull request can't merge until its description records an independent review with every finding answered; a CI check enforces it | Accepted |
+| D-038 | Dependabot's pull requests skip the `review` check, here and in every generated project, on runs Dependabot itself triggered; anyone else's push or edit runs it; their tests, pins and lockfile checks still run | Accepted |
+| D-039 | This repository's deep-review areas are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the workflows' permissions and anything that downloads or runs a tool; everything else is reviewed normal | Accepted |
 
 ---
 
@@ -477,7 +479,7 @@ appears in any file or path under `common/`, `backend/`, `frontend/`, `cli/` or 
 
 **Decision.** `.github/required-checks` names `ci` alone. The `ci` job in `.github/workflows/ci.yml` runs
 `if: always()`, needs every other job, and passes only when each result is `success`; `skipped` passes only for the
-jobs in its `MAY_SKIP` list, today `attribution` (skipped by design on pushes and Dependabot's pull requests).
+jobs in its `MAY_SKIP` list, today `attribution` and `review` (skipped by design on pushes and Dependabot's pull requests).
 `failure`, `cancelled` and any other skip fail it. `scripts/check_ci_gate.py lint`, in the `lint` job, fails when a
 job is missing from `ci`'s `needs:`, when `ci` lacks `if: always()`, or when `MAY_SKIP` names a job with no `if:`
 of its own. `common/scripts/protect_branch.py`, run unfilled from this repository, protects `master` with the
@@ -599,6 +601,39 @@ checks holds where a written rule gets skipped.
 
 ---
 
+## D-038 — Dependabot's pull requests skip the review check
+
+**Decision.** Amends D-037 for one author: a pull request opened by `dependabot[bot]` skips the `review` check, in
+this repository's CI (the `ci` gate already lets `review` be skipped) and in a generated project's, on runs Dependabot
+itself triggered. A push to its branch or an edit of its description by anyone else runs the check, so code someone
+adds to a bump is reviewed. `attribution` keeps skipping on the author alone, since it would check the description's
+quoted release notes. Its tests, pins and lockfile checks always run.
+
+**Why.** A dependency bump is code by the check's rule, so each one would wait for a recorded review that finds the
+release notes, not the project's code. `attribution` already skips them for the same reason: the project didn't write
+them.
+
+**Rejected.** Reviewing every bump; skipping only bumps of some ecosystems; skipping on the pull request's author alone (a
+person's fix pushed to a Dependabot branch would merge unreviewed).
+
+**Source.** User, 2026-12-18: "let Dependabot's PRs skip it".
+
+---
+
+## D-039 — The deep-review areas of this repository
+
+**Decision.** In this repository a change is reviewed deep (`common/docs/review.md`, Depth) when it touches the guards
+(`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the workflows' permissions or
+anything that downloads or runs a tool. Everything else is reviewed normal. `AGENTS.md` lists them.
+
+**Why.** These are where a mistake lets a rule be skipped, widens what CI can do, or runs code nobody checked.
+
+**Rejected.** Deep reviews for every change (the cost goes where the risk isn't).
+
+**Source.** User, 2026-12-18: "Yes, these are the right areas".
+
+---
+
 ## Questions and answers
 
 | # | Question | Answer | Why it mattered | Decision |
@@ -640,3 +675,5 @@ checks holds where a written rule gets skipped.
 | Q35 | Which server timeouts does each backend get? | Read, write and idle where the server has them; per-stack settings with ranges | Slow and idle clients | D-035 |
 | Q36 | Should a generated project learn when the templates change files it copied? | No; the templates are used only at generation | Item 43 asked for a drift check | D-036 |
 | Q37 | Should a code pull request fail CI until its review is recorded? | Yes; `check-review` fails it until the description records a finished review | Spec 011, the source project's review gate | D-037 |
+| Q38 | Should Dependabot's pull requests need a recorded review? | No; they skip `review` as they skip `attribution`, here and in generated projects | Every bump would wait on a review of release notes | D-038 |
+| Q39 | Which areas of this repository get a deep review? | The guards, `protect_branch.py`, workflow permissions and anything that downloads or runs a tool | Sets where review depth goes | D-039 |
