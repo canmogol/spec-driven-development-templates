@@ -787,13 +787,22 @@ class MavenListTest(MavenReaderTest):
             mit = "<licenses><license><name>MIT License</name></license></licenses>"
             a = self.artifact(repo, "org.example", "a", "1.0", mit, {"META-INF/LICENSE": MIT})
             os.makedirs(os.path.join(root, "target"))
+            write_tree(root, {"pom.xml": '<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>app'
+                                         "</artifactId><version>0.1</version></project>",
+                              "target/app-0.1.jar.original": ""})
             with zipfile.ZipFile(os.path.join(root, "target", "app-0.1.jar"), "w") as z:
                 z.writestr("BOOT-INF/lib/a-1.0.jar", "")
+            # N4: another jar in target/ (a test fixture, another build's output) isn't what ships.
+            with zipfile.ZipFile(os.path.join(root, "target", "fixture.jar"), "w") as z:
+                z.writestr("BOOT-INF/lib/unrelated-1.0.jar", "")
             self.assertEqual(1, len(self.read(root, [("org.example", "a", "1.0", a)])))
             with zipfile.ZipFile(os.path.join(root, "target", "app-0.1.jar"), "a") as z:
                 z.writestr("BOOT-INF/lib/spring-boot-jarmode-tools-4.2.0.jar", "")
             with self.assertRaisesRegex(tpn.NoticeError, "spring-boot-jarmode-tools-4.2.0.jar"):
                 self.read(root, [("org.example", "a", "1.0", a)])
+            # Without its .jar.original beside it, a jar of that name isn't Spring Boot's repackaged jar.
+            os.remove(os.path.join(root, "target", "app-0.1.jar.original"))
+            self.assertEqual(1, len(self.read(root, [("org.example", "a", "1.0", a)])))
 
 
 if __name__ == "__main__":

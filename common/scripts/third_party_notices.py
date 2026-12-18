@@ -425,23 +425,26 @@ def pom_runtime_dependencies(part_dir):
             if _text(d, "scope") in ("", "compile", "runtime") and _text(d, "optional") != "true"]
 
 
+def boot_jar(part_dir):
+    """Spring Boot's repackaged jar: target/ARTIFACTID-VERSION.jar with the plain jar kept beside it as .original;
+    None when there is none (no build yet, or not a Spring Boot part)."""
+    path = os.path.join(part_dir, "pom.xml")
+    if not os.path.isfile(path):
+        return None
+    pom = _strip(ET.parse(path).getroot())
+    version = _text(pom, "version") or _text(pom, "parent/version")
+    jar = os.path.join(part_dir, "target", f"{_text(pom, 'artifactId')}-{version}.jar")
+    return jar if os.path.isfile(jar) and os.path.isfile(jar + ".original") else None
+
+
 def boot_jar_extras(part_dir, listed):
-    """Jars in a Spring Boot jar's BOOT-INF/lib (in target/) that the list doesn't have, such as the tools jar the
-    plugin adds itself."""
-    extras = []
-    target = os.path.join(part_dir, "target")
-    if not os.path.isdir(target):
-        return extras
-    for name in sorted(os.listdir(target)):
-        if not name.endswith(".jar"):
-            continue
-        with zipfile.ZipFile(os.path.join(target, name)) as z:
-            for entry in z.namelist():
-                if entry.startswith("BOOT-INF/lib/") and entry.endswith(".jar"):
-                    jar = entry[len("BOOT-INF/lib/"):]
-                    if jar not in listed:
-                        extras.append(f"{name}: {jar}")
-    return extras
+    """Jars in the Boot jar's BOOT-INF/lib that the list doesn't have, such as the tools jar the plugin adds itself."""
+    jar = boot_jar(part_dir)
+    if jar is None:
+        return []
+    with zipfile.ZipFile(jar) as z:
+        return [f"{os.path.basename(jar)}: {e[len('BOOT-INF/lib/'):]}" for e in sorted(z.namelist())
+                if e.startswith("BOOT-INF/lib/") and e.endswith(".jar") and e[len("BOOT-INF/lib/"):] not in listed]
 
 
 def _strip(tree):
