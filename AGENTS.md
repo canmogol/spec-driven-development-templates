@@ -29,7 +29,13 @@ project together. **The docs in this repo are the source of truth.**
    output passing `scripts/check_generated.py` and the generated project's own checks (Article V).
 4. Work on a branch `NNN-<slug>`; open a pull request to `master`. The lead merges it once every check passes and it
    is conflict-free (D-006). Never commit on `master`, never push to it, never force-push.
-5. Branch protection requires the `ci` job, which needs every other CI job (D-032): a new job goes into its `needs:`.
+5. A pull request that changes more than docs is reviewed before it merges, as `common/docs/review.md` says, by an
+   agent or person that didn't write it (D-037). The record (`Reviewed at <sha>, depth <deep or normal>`) and the
+   findings go in the description's `## Review` section, never as review comments; the `review` job
+   (`common/scripts/guard.py check-review`) fails until it is there with every finding answered. The deep areas here
+   are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the
+   workflows' permissions and anything that downloads or runs a tool.
+6. Branch protection requires the `ci` job, which needs every other CI job (D-032): a new job goes into its `needs:`.
    A developer turns protection on (`CONTRIBUTING.md`, Branch protection); an agent runs `protect_branch.py` only
    with `--dry-run` or `--verify`.
 

@@ -1,5 +1,5 @@
 # The common checks every project gets: linters on the scripts and workflows, the scripts' own tests, pinned actions,
-# lockfiles, spec traceability and, on pull requests, no attribution lines. The backend, frontend and cli templates
+# lockfiles, spec traceability, no test retries and, on pull requests, no attribution lines and the review record. The backend, frontend and cli templates
 # add their own jobs next to this one.
 name: ci
 
@@ -80,6 +80,10 @@ jobs:
       - name: required checks
         run: python3 -I scripts/check_required_checks.py .
 
+      # A flaky test is fixed at its cause or recorded, never retried (docs/testing/README.md, Flaky tests).
+      - name: no retries
+        run: python3 -I scripts/check_no_retries.py .
+
       # Warnings until Phase 0 of product/roadmap.md is ticked, errors after.
       - name: placeholders
         run: python3 -I scripts/check_placeholders.py .
@@ -95,3 +99,13 @@ jobs:
         run: |
           python3 -I scripts/guard.py check-commits "$BASE" "$HEAD"
           printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 -I scripts/guard.py check-text -
+
+      # A code pull request merges only with an independent review recorded in its description, every finding
+      # answered (docs/review.md). The workflow runs on `edited`, so filling in the description reruns this.
+      - name: review
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$BODY" | python3 -I scripts/guard.py check-review "$BASE" "$HEAD" -

@@ -10,6 +10,7 @@
 | Git hooks stay on (`core.hooksPath` stays `.githooks`) | `agent-hook` |
 | Branch protection is set by a developer: no `protect_branch.py` (but `--dry-run`, `--verify`) | `agent-hook` |
 | No `gh pr merge` when `AGENTS.md` says `merge: person` | `agent-hook` |
+| A code PR records an independent review with every finding answered (`docs/review.md`) | CI (`check-review`) |
 
 Protected branches: `$GUARD_PROTECTED` (space-separated), else `git config --get-all guard.protected`, else main
 and master. Attribution: a `Co-Authored-By:` trailer (unless listed in `.guard/co-authors`, one `Name <email>` per
@@ -23,6 +24,13 @@ Usage:
   guard.py agent-hook              a coding agent's pre-tool hook: JSON on stdin, exit 2 blocks the command
   guard.py check-commits BASE HEAD CI: the messages of the commits in BASE..HEAD
   guard.py check-text FILE|-       CI: a PR title and body, or any text
+  guard.py check-review BASE HEAD FILE|-
+                                   CI: a PR body's `## Review` record, for the PR's commits BASE..HEAD
+
+check-review: a PR whose files (`git diff --name-only BASE...HEAD`) are all `*.md`, under `docs/` or `CHANGELOG.md`
+is docs only and passes. Any other PR needs, in its `## Review` section (up to the next `## `, comments removed), a
+`Reviewed at <sha>, depth <deep|normal>` line whose sha is a commit of BASE..HEAD, and in any table with a `Status`
+column no row whose status is empty or `open`. Exit 1 names each problem; 2 when the range can't be read.
 """
 import json
 import os
@@ -47,6 +55,9 @@ HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 PUSH_VALUE_OPTIONS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 MERGE_SETTING = re.compile(r"^merge:\s*(agent|person)\s*$", re.MULTILINE)
 API_WRITE_OPTIONS = {"-f", "-F", "--field", "--raw-field", "--input"}
+REVIEWED = re.compile(r"^\W*Reviewed at\b(.*)$", re.IGNORECASE)
+REVIEWED_LINE = re.compile(r"^\s*`?([0-9a-fA-F]{7,40})`?\s*,\s*depth\s+`?([A-Za-z-]+)`?\W*$")
+DEPTHS = ("deep", "normal")
 
 
 def git_out(cwd, *args):
@@ -411,6 +422,96 @@ def check_text(path):
     return 1 if found else 0
 
 
+def docs_only(path):
+    return path.endswith(".md") or path.startswith("docs/") or os.path.basename(path) == "CHANGELOG.md"
+
+
+def review_section(body):
+    """The lines of the body's `## Review` section, HTML comments removed; None when it has none."""
+    lines = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).splitlines()
+    for i, line in enumerate(lines):
+        if re.fullmatch(r"##\s+Review\s*", line.strip()):
+            rest = lines[i + 1:]
+            end = next((j for j, s in enumerate(rest) if re.match(r"#{1,2}\s", s.strip())), len(rest))
+            return rest[:end]
+    return None
+
+
+def table_rows(lines):
+    """(header cells, row cells) for each body row of each Markdown table in lines."""
+    header = None
+    for line in lines:
+        s = line.strip()
+        if not s.startswith("|"):
+            header = None
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if header is None:
+            header = [c.lower() for c in cells]
+        elif not all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
+            yield header, cells
+
+
+def review_problems(lines, commits):
+    problems, records = [], 0
+    for line in lines:
+        m = REVIEWED.match(line)
+        if not m:
+            continue
+        r = REVIEWED_LINE.match(m.group(1))
+        if not r:
+            problems.append(f"can't read {line.strip()!r}: write `Reviewed at <sha>, depth <deep|normal>`")
+            continue
+        sha, depth = r.group(1).lower(), r.group(2).lower()
+        matches = [c for c in commits if c.startswith(sha)]
+        if len(matches) != 1:
+            problems.append(f"{sha} is not a commit of this pull request" if not matches else
+                            f"{sha} names more than one commit of this pull request; give more of the sha")
+        if depth == "none":
+            problems.append("depth none is for docs-only pull requests; this one changes code: deep or normal")
+        elif depth not in DEPTHS:
+            problems.append(f"unknown depth {depth!r}: deep or normal (docs/review.md, Depth)")
+        records += 1
+    if not records and not problems:
+        problems.append("no `Reviewed at <sha>, depth <deep|normal>` line in `## Review` (docs/review.md)")
+    for header, cells in table_rows(lines):
+        if "status" not in header:
+            continue
+        at = header.index("status")
+        status = cells[at] if at < len(cells) else ""
+        name = cells[0] or "a finding"
+        if not status:
+            problems.append(f"finding {name} has no status: `fixed in <sha>` or why it stands")
+        elif status.lower() == "open":
+            problems.append(f"finding {name} is open: fix it (`fixed in <sha>`) or answer why it stands")
+    return problems
+
+
+def check_review(base, head, path):
+    cwd = os.getcwd()
+    changed = git_out(cwd, "diff", "--name-only", f"{base}...{head}")
+    log = git_out(cwd, "rev-list", f"{base}..{head}")
+    if changed is None or log is None:
+        print(f"guard: can't read {base}..{head}; fetch the full history", file=sys.stderr)
+        return 2
+    code = [f for f in changed.splitlines() if f and not docs_only(f)]
+    if not code:
+        print("check-review: docs only; no review needed")
+        return 0
+    body = sys.stdin.read() if path == "-" else file_text(cwd, path)
+    lines = review_section(body)
+    problems = (["no `## Review` section in the pull request's description (docs/review.md)"] if lines is None
+                else review_problems(lines, log.split()))
+    for p in problems:
+        print(f"check-review: {p}")
+    if problems:
+        print(f"check-review: {len(code)} files outside the docs changed (first: {code[0]}); edit the description "
+              "to rerun this check")
+        return 1
+    print("check-review: reviewed, every finding answered")
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -428,6 +529,8 @@ def main(argv):
         return check_commits(*args)
     if cmd == "check-text" and len(args) == 1:
         return check_text(args[0])
+    if cmd == "check-review" and len(args) == 3:
+        return check_review(*args)
     print(__doc__, file=sys.stderr)
     return 2
 

@@ -84,13 +84,35 @@ class NewProjectTest(unittest.TestCase):
 
     def test_the_generated_project_passes_its_own_checks(self):
         self.assertEqual(0, self.make()[0])
-        for script in ("check_specs.py", "check_action_pins.py", "check_lockfiles.py"):
+        for script in ("check_specs.py", "check_action_pins.py", "check_lockfiles.py", "check_no_retries.py"):
             p = subprocess.run([sys.executable, "-I", f"scripts/{script}", "."], cwd=self.target, text=True,
                                capture_output=True, check=False)
             self.assertEqual(0, p.returncode, script + p.stdout + p.stderr)
         p = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-t", "scripts/tests"],
                            cwd=self.target, text=True, capture_output=True, check=False)
         self.assertEqual(0, p.returncode, p.stderr[-2000:])
+
+    def test_the_review_procedure_and_its_ci_steps_come_with_every_project(self):
+        self.assertEqual(0, self.make()[0])
+        review = read(os.path.join(self.target, "docs/review.md"))
+        for heading in ("## Who reviews", "## Depth", "## What to look for, in order", "## Every finding is verified",
+                        "## The report", "## After the review", "## Redesign"):
+            self.assertIn(heading, review)
+        self.assertIn("| deep | <Areas from docs/threat-model.md> |", review)
+        p = subprocess.run([sys.executable, "-I", "scripts/check_placeholders.py", "."], cwd=self.target, text=True,
+                           capture_output=True, check=False)
+        self.assertRegex(p.stdout + p.stderr, r"docs/review\.md:\d+.*<Areas from docs/threat-model\.md>")
+        ci = read(os.path.join(self.target, ".github/workflows/ci.yml"))
+        self.assertIn("types: [opened, synchronize, reopened, edited]", ci)
+        self.assertIn('scripts/guard.py check-review "$BASE" "$HEAD" -', ci)
+        self.assertIn("python3 -I scripts/check_no_retries.py .", ci)
+        # Both are steps of the common job, the one required check every project has.
+        self.assertIn("\ncommon\n", read(os.path.join(self.target, ".github/required-checks")))
+        self.assertNotIn("\n  review:", ci)
+        agents = read(os.path.join(self.target, "AGENTS.md"))
+        self.assertIn("never as review comments", agents)
+        self.assertIn("the agent still gets the review (step 6)", agents)
+        self.assertIn("## Review", read(os.path.join(self.target, ".github/pull_request_template.md")))
 
     def test_no_parts_and_default_values(self):
         code, out = run("--name", "My Tool", self.target)

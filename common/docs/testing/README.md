@@ -28,8 +28,41 @@ Last updated: {{DATE}}
 | `scripts/check_required_checks.py` | CI `common` | A name in `.github/required-checks` that no pull-request job has |
 | `scripts/check_toolchains.py` | Nightly (`toolchains` workflow), never on PRs | A `rust-toolchain.toml`, `.nvmrc`, `go.mod` go line or Maven wrapper older than the newest stable release (LTS for Node; for Maven, the newest of its major line); a feed it can't read is "unknown", not a failure |
 | `scripts/guard.py check-commits`, `check-text` | CI `common`, pull requests | Attribution lines in the PR's commits, title or body |
+| `scripts/guard.py check-review` | CI `common`, pull requests (opened, edited, reopened, synchronize) | A PR that changes more than `*.md`, `docs/` and `CHANGELOG.md` without a `Reviewed at <sha>, depth <deep or normal>` line naming a commit of the PR, or with a finding whose status is empty or `open` (`docs/review.md`) |
+| `scripts/check_no_retries.py` | CI `common` | A test runner set to retry: Playwright `retries`, Vitest `retry`, Jest `retryTimes`, Surefire and Failsafe `rerunFailingTestsCount`, nextest `retries`, above 0 |
 | `scripts/guard.py` git hooks and agent hook | Locally | Commits and pushes to `{{DEFAULT_BRANCH}}`, force pushes, `--no-verify`, attribution; an agent running `protect_branch.py` or changing branch protection; `gh pr merge` under `merge: person` |
 | Branch protection (`scripts/protect_branch.py`, run once by a developer) | GitHub | A merge without a PR or without the required checks, a force push, deleting `{{DEFAULT_BRANCH}}` |
+
+## Flaky tests
+
+A test that fails now and then, on the same code, is a bug: in the test or in the code.
+
+1. The day it's seen, fix it at its cause, or add its row to `Known flaky` below with what is known.
+2. Never rerun CI to get past it, and never set a test runner to retry (`scripts/check_no_retries.py` fails on it).
+3. A recorded flaky test is fixed by a spec or a bug fix with its regression test; the row goes when it lands.
+4. Don't skip or delete it to make CI green; a skipped test goes under `Not done and why` with the reason.
+
+`check_no_retries.py` reads the runners' own settings and command lines; `go test` has none, and a retry loop written
+in a script is out of its reach: review catches those (`docs/review.md`).
+
+### Known flaky
+
+| Test | How it fails | Since | Cause, or the spec that fixes it |
+| --- | --- | --- | --- |
+
+## Other kinds of tests
+
+Added when its risk is real, not up front. Each one, once added, gets its row in `Tests` or `Checks` above.
+
+| Kind | Finds | Worth adding when | Its row goes |
+| --- | --- | --- | --- |
+| Contract | Two parts that disagree on a request or response | Parts are built or released apart, or another team calls the API | `Tests`, every PR |
+| Load | Latency and errors at the traffic you expect | A latency or throughput target is in a spec, or users wait on it | `Tests`, nightly or before a release |
+| Chaos | What breaks when a dependency is slow, down or wrong | A part depends on a network service, a disk or another process | `Tests`, nightly |
+| Soak | Leaks and slow growth: memory, handles, connections | A process runs for days, or a leak was seen once | `Tests`, before a release |
+| Differential | Two implementations that should agree but don't | A rewrite, a port, or a second implementation of one rule | `Tests`, every PR |
+| Benchmarks in CI | A change that makes a measured path slower | A performance target, with a machine stable enough to compare | `Checks`, with the threshold that fails |
+| Model-based | Sequences of actions that reach a bad state | State with many transitions: sessions, queues, sync, undo | `Tests`, every PR |
 
 ## Manual checks
 

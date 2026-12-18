@@ -17,7 +17,7 @@ merge: {{MERGE}}
 
 | Setting | Values | Meaning |
 | --- | --- | --- |
-| `merge:` | `agent`, `person` | Who merges a green pull request (step 7): the agent that wrote the spec, or a person. With `person`, the agent stops at step 6, says the PR is ready, and `scripts/guard.py` refuses `gh pr merge`. |
+| `merge:` | `agent`, `person` | Who merges a green, reviewed pull request (step 7): the agent that wrote the spec, or a person. With `person`, the agent stops at step 6 (the review included), says the PR is ready, and `scripts/guard.py` refuses `gh pr merge`. |
 
 Change a setting through a decision (`product/decisions.md`, D-002 for `merge:`).
 
@@ -32,6 +32,7 @@ Change a setting through a decision (`product/decisions.md`, D-002 for `merge:`)
 | `specs/NNN-<slug>/` | The feature being worked on: `spec.md`, `plan.md`, `tasks.md`. |
 | `docs/testing/README.md` | Every test and check, where it runs, and what isn't tested and why. |
 | `docs/threat-model.md` | What is protected, from whom, and which test proves it. |
+| `docs/review.md` | How every code pull request is reviewed before it merges. |
 
 ## The spec flow
 
@@ -100,11 +101,19 @@ row, a `## D-NNN — <Title>` section (**Decision.**, **Why.**, **Rejected.**, *
 3. Set `Status: Done` in `spec.md`; tick the covered items in `product/roadmap.md`.
 4. Commit `Finish NNN: <Title>`, push the branch, open a pull request to `{{DEFAULT_BRANCH}}` with the template's
    sections filled in.
-5. Wait for CI. Fix every failure on the branch; never re-run to get past a real failure. Then tick "CI green".
+5. Wait for CI. Fix every failure on the branch; never re-run to get past a real failure, a flaky test included
+   (`docs/testing/README.md`, Flaky tests). Then tick "CI green".
+6. Get the review (`docs/review.md`) of every pull request that changes more than docs: an agent or person that
+   didn't write the change reviews it at the depth its risk calls for. The record and the findings go in the PR
+   description's `## Review` section, never as review comments. Fix or answer each finding on the branch; a change to
+   reviewed code is reviewed again. When two rounds in a row find a new problem in the same area, stop patching and
+   write a simpler design for it (`docs/review.md`, Redesign). CI's `review` step (`scripts/guard.py check-review`)
+   fails until the record is there with every finding answered; editing the description reruns it.
 
 ### 7. Merge
 
-With `merge: person` (see Settings), stop here: say the PR is ready, with its checks, and a person merges it.
+With `merge: person` (see Settings), stop here: the agent still gets the review (step 6) and reports it with the PR;
+it says the PR is ready, with its checks and its review, and a person merges it under the same conditions.
 
 With `merge: agent`, the agent that wrote the spec merges the pull request (`gh pr merge --merge`) when all of these
 hold:
@@ -113,6 +122,8 @@ hold:
 2. GitHub reports the PR `MERGEABLE` against the current `{{DEFAULT_BRANCH}}`. Conflicts are fixed on the branch.
 3. `tasks.md` is ticked, "CI green" included, and the local and manual checks the work needs have passed.
 4. Any PR it depends on is merged first (the order is in the PR description).
+5. The review is done at the head's code (a later change to reviewed code was reviewed again) and every finding is
+   fixed or answered in the description; the `review` step passes.
 
 After a merge, merge `{{DEFAULT_BRANCH}}` into the other open PRs only where they now conflict. Never use `--admin`,
 never bypass a failing check, never merge by pushing to `{{DEFAULT_BRANCH}}`. Say what was merged.
@@ -140,6 +151,8 @@ branch, a pull request and green CI.
 | Every action pinned to a full commit SHA with a `# vX.Y.Z` comment | The CI `action pins` step |
 | Every AC traced to a task; every constitution article answered | The CI `specs` step |
 | Every name in `.github/required-checks` is a pull-request job | The CI `required checks` step |
+| A code PR records an independent review with no finding open (`docs/review.md`) | The CI `review` step |
+| No test runner set to retry a failing test | The CI `no retries` step |
 | `merge: person` means no `gh pr merge` by an agent | The agent hook |
 | Branch protection is set by a developer, never an agent | The agent hook refuses `scripts/protect_branch.py` (but `--dry-run` and the read-only `--verify`) and `gh api` changes to branch protection |
 
@@ -176,7 +189,8 @@ missing.
 - Commits and PRs carry no attribution lines and no links to tool sessions.
 - An agent posts nothing outside this repository's own pull requests: no issues, comments or posts on other projects
   or services. It drafts the text for a person instead.
-- Before saying a PR is ready, check its CI (`gh pr checks N`) and that it is `MERGEABLE`.
+- Before saying a PR is ready, check its CI (`gh pr checks N`), that it is `MERGEABLE`, and that its review is done.
+- Review findings live in the PR description's `## Review` section; an agent never posts them as review comments.
 
 ## Writing docs
 

@@ -228,6 +228,115 @@ class AgentHookTest(unittest.TestCase):
         self.assertEqual(2, p.returncode, p.stderr)
 
 
+class ReviewTest(unittest.TestCase):
+    """check-review against a real repository: main, then a branch with a docs commit and a code commit."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = self.tmp
+        git_repo(self.repo, "main")
+        write_tree(self.repo, {"README.md": "x\n", "src/app.py": "x = 1\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "Start")
+        self.base = self.sha("HEAD")
+        git(self.repo, "switch", "-q", "-c", "001-thing")
+        write_tree(self.repo, {"docs/guide.md": "Guide\n", "CHANGELOG.md": "Log\n", "specs/001-x/spec.md": "S\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "Write the docs")
+        self.docs = self.sha("HEAD")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def sha(self, rev):
+        return subprocess.run(["git", "rev-parse", rev], cwd=self.repo, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def code_commit(self, name="src/app.py"):
+        write_tree(self.repo, {name: "x = 2\n"})
+        git(self.repo, "add", name)
+        git(self.repo, "commit", "-q", "-m", "Change the code")
+        return self.sha("HEAD")
+
+    def review(self, body, head="HEAD"):
+        return run_script("guard.py", ["check-review", self.base, head, "-"], cwd=self.repo, stdin=body)
+
+    def fails(self, body, message):
+        code, out = self.review(body)
+        self.assertEqual(1, code, out)
+        self.assertIn(message, out)
+
+    def test_a_docs_only_pull_request_passes_without_a_review(self):
+        code, out = self.review("## Spec\n\nNone.\n")
+        self.assertEqual(0, code, out)
+        self.assertIn("docs only", out)
+
+    def test_a_code_pull_request_with_a_review_and_every_finding_answered_passes(self):
+        head = self.code_commit()
+        for record in (f"Reviewed at {head}, depth normal", f"Reviewed at `{head[:7]}`, depth deep",
+                       f"Reviewed at {self.docs[:10]}, depth normal\n\nReviewed at {head[:8]}, depth deep"):
+            body = (f"## What changed\n\n- x\n\n## Review\n\n{record}\n\n"
+                    "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+                    f"| R1 | high | src/app.py:1 | Wrong value | fixed in {head[:7]} |\n"
+                    "| R2 | low | src/app.py:1 | Name | Stands: the name is the spec's |\n\n## Checklist\n")
+            code, out = self.review(body)
+            self.assertEqual(0, code, record + out)
+            self.assertIn("reviewed", out)
+
+    def test_a_code_pull_request_without_a_review_fails(self):
+        self.code_commit()
+        self.fails("## Review\n\nnone (docs only)\n", "no `Reviewed at <sha>, depth <deep|normal>` line")
+        self.fails("## What changed\n\nReviewed at abc, depth normal\n", "no `## Review` section")
+        self.fails("", "no `## Review` section")
+        # The template's own guidance, in a comment, isn't a record.
+        self.fails(f"## Review\n\n<!-- Reviewed at {self.docs}, depth normal -->\n", "no `Reviewed at")
+        # A record under another heading after the Review section doesn't count.
+        self.fails(f"## Review\n\n## Notes\n\nReviewed at {self.docs}, depth normal\n", "no `Reviewed at")
+
+    def test_a_sha_outside_the_pull_request_fails(self):
+        self.code_commit()
+        self.fails(f"## Review\n\nReviewed at {self.base}, depth normal\n", "is not a commit of this pull request")
+        self.fails("## Review\n\nReviewed at 0123456789abcdef, depth normal\n",
+                   "is not a commit of this pull request")
+        self.fails("## Review\n\nReviewed at <sha>, depth <deep or normal>\n", "can't read")
+
+    def test_an_unknown_depth_fails(self):
+        head = self.code_commit()
+        self.fails(f"## Review\n\nReviewed at {head}, depth quick\n", "unknown depth 'quick'")
+        self.fails(f"## Review\n\nReviewed at {head}, depth none\n", "depth none is for docs-only")
+
+    def test_a_finding_left_open_or_empty_fails(self):
+        head = self.code_commit()
+        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+        for row, message in (("| R1 | high | a:1 | Bad | open |", "R1 is open"),
+                             ("| R1 | high | a:1 | Bad | Open |", "R1 is open"),
+                             ("| R2 | high | a:1 | Bad | |", "R2 has no status"),
+                             ("| R3 | high | a:1 | Bad |", "R3 has no status")):
+            self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}{row}\n", message)
+
+    def test_a_code_change_anywhere_outside_the_docs_needs_a_review(self):
+        for name in ("scripts/build.sh", ".github/workflows/ci.yml", "README.txt"):
+            with self.subTest(name=name):
+                self.code_commit(name)
+                self.fails("## Review\n\n", "no `Reviewed at")
+
+    def test_the_pull_request_template_has_the_section_check_review_reads(self):
+        head = self.code_commit()
+        with open(os.path.join(COMMON, ".github", "pull_request_template.md"), encoding="utf-8") as f:
+            template = f.read()
+        self.assertIn("\n## Review\n", template)
+        self.fails(template, "Reviewed at")
+        filled = template.replace("Reviewed at <sha>, depth <deep or normal>", f"Reviewed at {head}, depth normal")
+        self.assertNotEqual(template, filled)
+        code, out = self.review(filled)
+        self.assertEqual(0, code, out)
+
+    def test_an_unreadable_range_is_an_error(self):
+        code, out = run_script("guard.py", ["check-review", "0" * 40, "HEAD", "-"], cwd=self.repo, stdin="")
+        self.assertEqual(2, code, out)
+        self.assertIn("fetch the full history", out)
+
+
 class AgentSettingsTest(unittest.TestCase):
     """agent-settings.json's hook command, run by a shell from inside a project, blocks what the guard blocks."""
 
