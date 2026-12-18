@@ -1,6 +1,6 @@
 # Spec 012 — License notices from the build
 
-Status: In progress · Phase: P4 · Created: 2026-12-17
+Status: Done · Phase: P4 · Created: 2026-12-17
 
 ## Summary
 

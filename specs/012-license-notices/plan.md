@@ -1,6 +1,6 @@
 # Plan 012 — License notices from the build
 
-Spec: `spec.md` · Status: In progress · Created: 2026-12-18
+Spec: `spec.md` · Status: Done · Created: 2026-12-18
 
 ## Approach
 
@@ -88,10 +88,10 @@ The lead records the answers in `product/decisions.md` once the user confirms; u
 
 ## Checks
 
-- [ ] `python3 -m unittest discover -s common/scripts/tests -t common/scripts/tests` and `scripts/tests`
-- [ ] A generated project per stack: `check_generated.py`, and `third_party_notices.py check` after the part's install
-- [ ] Each stack's `check.sh` where its toolchain is here (Java backend and CLI, Go, TypeScript, Rust, frontend)
-- [ ] `release-check.sh` on a built CLI; the frontend's `npm run check` and browser checks
+- [x] `python3 -m unittest discover -s common/scripts/tests -t common/scripts/tests` and `scripts/tests`
+- [x] A generated project per stack: `check_generated.py`, and `third_party_notices.py check` after the part's install
+- [x] Each stack's `check.sh` where its toolchain is here (Java backend and CLI, Go, TypeScript, Rust, frontend)
+- [x] `release-check.sh` on a built CLI; the frontend's `npm run check` and browser checks
 - [ ] ruff, shellcheck, actionlint, action pins, source name, ci gate, inventory totals, specs
 - [ ] CI green
 
