@@ -177,49 +177,95 @@ def text_ids(license_id):
 
 # --- known license texts -----------------------------------------------------------------------------------------
 
-# Words that make terms: a copyright line or a hole holding one of them is license text, never a name.
-TERMS = re.compile(r"\b(?:shall|not|use|used|may|must)\b", re.IGNORECASE)
-# The end of a copyright holder's sentence; "Inc." and its kind don't end it.
-HOLDER_END = re.compile(r"(?<!\bInc)(?<!\bLtd)(?<!\bCo)(?<!\bCorp)(?<!\bLLC)[.;]\s+(?=\S)")
+# A copyright statement's start: "Copyright (c) 2011-2013," "(c) 2011" or "©", up to its holder.
+STATEMENT = re.compile(r"(?i)(?:copyright\b\s*(?:\(c\)|©)?|\(c\)|©)[\s\d,\-\u2013]*(?:present\b)?[\s,]*")
+# Another statement later on the line ("Portions Copyright (C) 2011 ..."): at most three words before it, and a
+# (c), © or year after the word, so "a copyright license" is not one.
+ANOTHER = re.compile(r"(?i)^(?:\S+\s+){0,3}?(copyright\s*(?:\(c\)|©|\d).*)$")
+# The end of a holder's sentence: "." or ";" and a space, but not after an initial ("J.") or "Inc." and its kind.
+HOLDER_END = re.compile(r"(?<!\b[A-Z])(?<!\bInc)(?<!\bLtd)(?<!\bCo)(?<!\bCorp)(?<!\bLLC)[.;]\s+(?=\S)")
 RESERVED = re.compile(r"(?i)^all rights reserved\.?$")
 
 
-def copyright_rest(line):
-    """What a copyright line holds after its holder; None when it is only the notice (and "All rights
-    reserved."). A line with words of terms in it is kept whole."""
-    if TERMS.search(line):
-        return line
-    m = HOLDER_END.search(line)
-    if not m:
-        return None
-    rest = line[m.end():].strip()
-    return None if RESERVED.match(rest) else rest
+def words_of(text):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower().replace("&", " and ")).split())
+
+
+def parse_copyright(line):
+    """(holders, rest) of a copyright line: the names it gives, and what follows them that is neither a name nor
+    "All rights reserved." (license text, kept)."""
+    holders = []
+    while True:
+        m = STATEMENT.match(line)
+        after = line[m.end():] if m else line
+        end = HOLDER_END.search(after)
+        holder = (after[:end.start()] if end else after).strip(" .,;")
+        rest = after[end.end():].strip() if end else ""
+        if words_of(holder):
+            holders.append(words_of(holder))
+        if not rest or RESERVED.match(rest):
+            return holders, ""
+        more = ANOTHER.match(rest)
+        if not more:
+            return holders, rest
+        line = more.group(1)
+
+
+def read_license(text):
+    """(words, holders) of a license file: lower case words, one space apart, and the holders its copyright lines
+    name. Before the body (its first line of five words or more) copyright and "all rights reserved" lines are
+    dropped, up to the end of their holders; after it every line counts as text."""
+    kept, holders, body = [], [], False
+    for line in text.replace("\r\n", "\n").split("\n"):
+        s = line.strip().lstrip("*#/-").strip()
+        if COPYRIGHT.match(s):
+            names, rest = parse_copyright(s)
+            holders += names
+            if not body:
+                s = rest
+        elif not body and RESERVED.match(s):
+            s = ""
+        if not body and len(s.split()) >= 5:
+            body = True
+        kept.append(s)
+    return words_of(" ".join(kept)), holders
 
 
 def normalize(text):
-    """Lower case words only, one space apart. Before the license body (its first line of five words or more), the
-    titles stay and copyright and "all rights reserved" lines are dropped, up to the end of the holder; after it,
-    every line counts."""
-    kept, body = [], False
-    for line in text.replace("\r\n", "\n").split("\n"):
-        s = line.strip().lstrip("*#/-").strip()
-        if not body and s:
-            if COPYRIGHT.match(s):
-                rest = copyright_rest(s)
-                if rest is None:
-                    continue
-                s = rest
-            elif RESERVED.match(s):
-                continue
-            if len(s.split()) >= 5:
-                body = True
-        kept.append(s)
-    words = re.sub(r"[^a-z0-9]+", " ", " ".join(kept).lower().replace("&", " and "))
-    return " ".join(words.split())
+    return read_license(text)[0]
 
 
-# A name the license text leaves open ("the authors or copyright holders"): at most eight words, none of terms.
-HOLE = r"(?: (?!(?:shall|not|use|used|may|must)\b)\S+){0,8}?"
+def one_of(phrases):
+    """A regex for exactly one of the phrases (as words), longest first."""
+    opts = sorted({words_of(p) for p in phrases if words_of(p)}, key=lambda p: (-len(p), p))
+    return "(?:" + "|".join(re.escape(p) for p in opts) + ")"
+
+
+# The names a template leaves open, as the licenses word them; a holder of the same file may stand in for them.
+LIABLE = ("the authors or copyright holders", "the author or copyright holders", "the authors or copyright holder",
+          "the copyright holders", "the copyright holder", "the authors", "the author")
+PROVIDED_BY = ("the copyright holders and contributors", "the copyright holder and contributors",
+               "the regents and contributors", "the authors and contributors", "the author and contributors",
+               "the copyright holders", "the copyright holder", "the authors", "the author")
+NO_EVENT = ("the copyright owner or contributors", "the copyright holder or contributors",
+            "the copyright holders or contributors", "the regents or contributors", "the authors or contributors",
+            "the author or contributors", "the copyright owner", "the copyright holder", "the copyright holders",
+            "the authors", "the author")
+# Go's own BSD license names Google; projects derived from Go keep it with their own holders.
+NAMED = ("the copyright holder", "the copyright holders", "the copyright owner", "the university", "google inc",
+         "google llc")
+NAMES_OF = ("its contributors", "their contributors", "the contributors")
+
+
+def holes(holders):
+    return {
+        "<LIABLE>": one_of([*LIABLE, *holders]),
+        "<BY>": one_of([*PROVIDED_BY, *holders, *(h + " and contributors" for h in holders)]),
+        "<EVENT>": one_of([*NO_EVENT, *holders, *(h + " or contributors" for h in holders)]),
+        "<NAMED>": one_of([*NAMED, *holders]) + r"(?: nor the names of " + one_of(NAMES_OF) + ")?",
+    }
+
+
 # Optional bullets and clause numbers before a clause: "1.", "(a)", "*" are gone after normalize but numbers stay.
 NUM = r"(?: (?:\d|[a-c]))?"
 TEMPLATES = {
@@ -231,7 +277,7 @@ TEMPLATES = {
             r" the following conditions the above copyright notice and this permission notice shall be included in"
             r" all copies or substantial portions of the software the software is provided as is without warranty"
             r" of any kind express or implied including but not limited to the warranties of merchantability"
-            r" fitness for a particular purpose and noninfringement in no event shall" + HOLE +
+            r" fitness for a particular purpose and noninfringement in no event shall <LIABLE>"
             r" be liable for any claim damages or other liability whether in an action of contract tort or"
             r" otherwise arising from out of or in connection with the software or the use or other dealings in"
             r" the software"),
@@ -260,16 +306,15 @@ _BSD_HEAD = (r" (?:bsd (?:2|3) clause license )?(?:the (?:2|3) clause bsd licens
              r" redistributions in binary form must reproduce the above copyright notice this list of conditions"
              r" and the following disclaimer in the documentation and or other materials provided with the"
              r" distribution")
-_BSD_TAIL = (r" this software is provided by" + HOLE + r" as is and any express or implied warranties including but"
+_BSD_TAIL = (r" this software is provided by <BY> as is and any express or implied warranties including but"
              r" not limited to the implied warranties of merchantability and fitness for a particular purpose are"
-             r" disclaimed in no event shall" + HOLE + r" be liable for any direct indirect incidental special"
+             r" disclaimed in no event shall <EVENT> be liable for any direct indirect incidental special"
              r" exemplary or consequential damages including but not limited to procurement of substitute goods or"
              r" services loss of use data or profits or business interruption however caused and on any theory of"
              r" liability whether in contract strict liability or tort including negligence or otherwise arising in"
              r" any way out of the use of this software even if advised of the possibility of such damage")
 TEMPLATES["BSD-2-Clause"] = _BSD_HEAD + _BSD_TAIL
-TEMPLATES["BSD-3-Clause"] = (_BSD_HEAD + NUM + r" neither the name of" + HOLE + r"(?: nor the names of" + HOLE +
-                             r")? may be used to endorse or"
+TEMPLATES["BSD-3-Clause"] = (_BSD_HEAD + NUM + r" neither the name of <NAMED> may be used to endorse or"
                              r" promote products derived from this software without specific prior written"
                              r" permission" + _BSD_TAIL)
 # Apache-2.0's terms, from section 1 to the end of section 9, and its appendix, read from the license text in
@@ -292,19 +337,25 @@ def apache_terms(texts_dir):
 
 
 def known_license(text, texts_dir):
-    """The SPDX id of a license file's text, when it is one of the known texts whole; else None."""
-    words = " " + normalize(text)
+    """The SPDX id of a license file's text, when it is one of the known texts whole; else None. Where a template
+    leaves a name open, only its own phrases or a holder from the file's copyright lines fit."""
+    words, holders = read_license(text)
+    words = " " + words
+    fill = holes(holders)
     for spdx, pattern in TEMPLATES.items():
+        for token, regex in fill.items():
+            pattern = pattern.replace(token, regex)
         if re.fullmatch(pattern, words):
             return spdx
     apache = apache_terms(texts_dir)
     if apache:
         terms, appendix = apache
         head = r" (?:apache license )?(?:version 2 0 )?(?:january 2004 )?(?:https? www apache org licenses )?"
-        # After section 9: nothing, the end line, or the end line and the appendix as the license has it.
-        # The appendix's sample copyright line may be filled in with the holder's name.
-        sample = re.escape("copyright yyyy name of copyright owner")
-        rest = re.escape(appendix[len(APACHE_APPENDIX):].strip()).replace(sample, "copyright" + HOLE)
+        # After section 9: nothing, the end line, or the end line and the appendix as the license has it, its
+        # sample copyright line filled in with one or more of the file's own copyright lines.
+        before, _, after = appendix[len(APACHE_APPENDIX):].strip().partition("copyright yyyy name of copyright owner ")
+        lines = r"(?:copyright(?: \d+| present)* " + one_of([*holders, "yyyy name of copyright owner"]) + " )+"
+        rest = re.escape(before) + lines + re.escape(after) if after else re.escape(before)
         tail = rf"(?: {re.escape(APACHE_APPENDIX)}(?: {rest})?)?"
         if re.fullmatch(head + re.escape(terms) + tail, words):
             return "Apache-2.0"

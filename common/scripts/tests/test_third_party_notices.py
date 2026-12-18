@@ -182,6 +182,44 @@ class LoopholeTest(unittest.TestCase):
         self.assertEqual("Apache-2.0", self.known(full))
 
 
+# Real licenses' shapes (round 2): each recreated from the shape alone, not downloaded.
+PQ = MIT.replace("MIT License\n\nCopyright (c) 2020 Ada Lovelace\nCopyright (c) [yyyy] [name of copyright owner]\n",
+                 "Copyright (c) 2011-2013, 'pq' Contributors. Portions Copyright (C) 2011 Blake Mizerany\n")
+FORM = BSD3.replace("Copyright (c) 2012 The Go Authors. All rights reserved.",
+                    "Copyright (c) 2014 Alvaro J. Genial. All rights reserved.").replace(
+                    "Neither the name of Google Inc. nor", "Neither the name of Alvaro J. Genial nor")
+DNS = BSD3.replace("Copyright (c) 2012 The Go Authors. All rights reserved.",
+                   "Copyright (c) 2009 The Go Authors. Extensions copyright (c) 2011, Miek Gieben."
+                   " All rights reserved.")
+
+
+class HolderPhraseTest(unittest.TestCase):
+    """N2, N3: a name the license leaves open is the template's own phrase or a holder from the file's copyright
+    lines; nothing else."""
+
+    def known(self, text):
+        return tpn.known_license(text, TEXTS)
+
+    def test_real_shapes_are_recognised(self):
+        self.assertEqual("MIT", self.known(PQ))
+        self.assertEqual("BSD-3-Clause", self.known(FORM))
+        self.assertEqual("BSD-3-Clause", self.known(DNS))
+        two = read_text("Apache-2.0.txt").replace("Copyright [yyyy] [name of copyright owner]",
+                                                  "Copyright 2015 Ada Lovelace\n   Copyright 2018 Example Org")
+        self.assertEqual("Apache-2.0", self.known(two))
+
+    def test_a_condition_where_a_name_goes_is_not_the_license(self):
+        self.assertIsNone(self.known(BSD3.replace("PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+                                                  "PROVIDED BY THE COPYRIGHT HOLDERS FOR NONCOMMERCIAL PURPOSES ONLY")))
+        self.assertIsNone(self.known(MIT.replace("THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE",
+                                                 "THE AUTHORS EXCEPT TO MILITARY BUYERS BE LIABLE")))
+
+    def test_a_holder_name_counts_only_from_the_same_file(self):
+        named = MIT.replace("THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE", "ADA LOVELACE BE LIABLE")
+        self.assertEqual("MIT", self.known(named))
+        self.assertIsNone(self.known(named.replace("Copyright (c) 2020 Ada Lovelace", "Copyright (c) 2020 Bob")))
+
+
 class ReviewedFilesTest(unittest.TestCase):
     """T2: an exception that gives the license of a package with none found records the files it was reviewed for."""
 
