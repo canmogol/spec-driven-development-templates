@@ -63,7 +63,7 @@ ruff check scripts
 | Placeholders | A `<Placeholder>` left in the docs once Phase 0 is ticked (a warning before) |
 | No retries | A test runner set to retry failing tests (Playwright, Vitest, Jest, Surefire, Failsafe, nextest) |
 | Attribution | An attribution line in the PR's commits, title or body |
-| Review | A code PR whose description has no `Reviewed at <sha>, depth <deep or normal>` line for a commit of the PR, or a finding left open |
+| Review | A code PR whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code, or a finding left open |
 | Toolchains (nightly, `toolchains` workflow) | A pinned toolchain older than its newest stable release; the output says what to bump |
 
 `docs/testing/README.md` lists every test and check, the parts' included. A finding that is right in general but wrong

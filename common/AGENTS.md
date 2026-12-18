@@ -108,7 +108,8 @@ row, a `## D-NNN — <Title>` section (**Decision.**, **Why.**, **Rejected.**, *
    description's `## Review` section, never as review comments. Fix or answer each finding on the branch; a change to
    reviewed code is reviewed again. When two rounds in a row find a new problem in the same area, stop patching and
    write a simpler design for it (`docs/review.md`, Redesign). CI's `review` step (`scripts/guard.py check-review`)
-   fails until the record is there with every finding answered; editing the description reruns it.
+   fails until the record is there, the newest review is at the head's code and every finding is answered; editing
+   the description reruns it.
 
 ### 7. Merge
 

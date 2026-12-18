@@ -18,7 +18,7 @@ Last updated: {{DATE}}
 | --- | --- | --- |
 | deep | <Areas from docs/threat-model.md> | Every changed line, every caller of changed code, and an attempt to break each trust boundary the change touches |
 | normal | Other code, tests, scripts, CI and the build | Every changed line; callers where behaviour changed |
-| none | Docs only: `*.md`, `docs/`, `CHANGELOG.md` | No review; the description says `none (docs only)` |
+| none | Docs only: `*.md`, `docs/`, `CHANGELOG.md`; never `AGENTS.md`, `CLAUDE.md` or an executable file | No review; the description says `none (docs only)` |
 
 A change that touches a deep area is reviewed deep, however small. When in doubt, the deeper row.
 
@@ -64,8 +64,10 @@ Reviewed at 1a2b3c4, depth normal
 1. The author fixes each finding on the branch, with a test where a test can show it, and sets its status to
    `fixed in <sha>`, or answers why it stands.
 2. A fix that changes reviewed code is reviewed again: a new round, a new `Reviewed at` line at the new commit.
+   `check-review` fails while code (anything but docs) changed after the newest `Reviewed at` commit.
 3. The pull request may merge (step 7 of `AGENTS.md`) once the last round is at the head's code and no finding is
-   `open` or empty. `check-review` checks the record; the people involved keep it honest.
+   open. A status that says it isn't done (empty, open, todo, TBD, pending, `-`, n/a) counts as open.
+   `check-review` checks the record; the people involved keep it honest.
 
 ## Redesign
 

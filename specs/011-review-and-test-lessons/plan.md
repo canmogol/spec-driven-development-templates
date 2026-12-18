@@ -11,7 +11,8 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
   the changed files come from `git diff --name-only BASE...HEAD`, the PR's commits from `git rev-list BASE..HEAD`.
   The `## Review` section is read up to the next `## ` heading, with `<!-- comments -->` removed, so the template's
   guidance never counts as a record.
-- Docs only means every changed file is `*.md`, under `docs/` or `CHANGELOG.md`; such a PR passes with no record.
+- Docs only means every changed file is a regular, non-executable `*.md` or under `docs/`, and none is `AGENTS.md` or
+  `CLAUDE.md` (agents and the guard read them); renames count as a deletion plus an addition. Such a PR passes.
 - In a generated project the check is a step of the `common` job, which already runs on `edited` and is the required
   check (generated projects have no `ci` summary job, spec 008). Here it is a `review` job in `ci`'s `needs:`,
   skipped by design on pushes (`MAY_SKIP`), so this repository's own code PRs need the record too (AC-08).
@@ -53,7 +54,9 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 | In the description | Rule |
 | --- | --- |
 | `Reviewed at <sha>, depth <deep or normal>` (sha in backticks or not) | At least one in `## Review`; each names a commit of BASE..HEAD (7 to 40 hex digits) and a depth `deep` or `normal` |
-| A table with a `Status` column | Every row's status is filled and isn't `open` (`fixed in <sha>`, or the reason it stands) |
+| The newest `Reviewed at` commit | No code (anything but docs) changed between it and the head |
+| A findings table (`ID`, `Severity`, `Problem` or `Finding` in its header) | Has a `Status` column; no status empty or not done (`open`, `todo`, `TBD`, `pending`, `-`, `n/a`, ...) after ticks, emphasis and case are removed |
+| Fenced code blocks, HTML comments (an unclosed one to the end) | Ignored |
 | `none (docs only)` | Only for a docs-only PR, which passes with or without it |
 
 ## Checks
@@ -68,6 +71,7 @@ Spec: `spec.md` · Status: Done · Created: 2026-12-18
 | Risk | Response |
 | --- | --- |
 | A record is written without a real review | Out of scope (spec): the check sees the record; `review.md` says who may review |
-| A later commit changes reviewed code | `review.md` and step 7 say it is reviewed again; the check accepts any PR commit, so this rests on the rule |
+| A later commit changes reviewed code | The check fails while code changed after the newest `Reviewed at` commit |
+| A description edit reruns the whole workflow | Kept: a run that skipped jobs on `edited` would report the required check green for the head over a failed run; edits run in their own concurrency group, so they never cancel a run for new commits |
 | A retry set in a way the check doesn't read (a loop in a script, a plugin) | Named in `docs/testing/README.md` as out of its reach |
 | Dependabot PRs wait for a review | Intended (D-037); the reviewer edits the description |

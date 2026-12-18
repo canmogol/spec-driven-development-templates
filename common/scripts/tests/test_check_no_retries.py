@@ -1,4 +1,5 @@
 """Cases for scripts/check_no_retries.py: each test-runner retry setting above 0 fails; 0 and other retries pass."""
+import os
 import tempfile
 import unittest
 
@@ -59,6 +60,35 @@ class NoRetriesTest(unittest.TestCase):
             "scripts/tests/test_x.py": "TEXT = 'retries: 2'\n",
             "frontend/node_modules/x/playwright.config.js": "module.exports = { retries: 5 };\n",
         })
+
+    def test_more_places_a_retry_is_set(self):
+        cases = {
+            "backend/pom.xml": "<properties>\n<surefire.rerunFailingTestsCount>2</surefire.rerunFailingTestsCount>\n",
+            "cli/pom.xml": "<properties>\n<failsafe.rerunFailingTestsCount>1</failsafe.rerunFailingTestsCount>\n",
+            "backend/jest.setup.js": "jest.retryTimes(2);\n",
+            "backend/src/setup-tests.ts": "jest.retryTimes(1)\n",
+            "frontend/playwright.ci.config.ts": "export default { retries: 1 };\n",
+            "frontend/check.sh": "npx playwright test \\\n  --reporter=list \\\n  --retries=2\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.fails({name: text}, name + ":")
+
+    def test_off_values_pass(self):
+        self.passes({
+            "frontend/src/app.test.ts": "it('x', { retry: false }, () => {});\nit('y', { retry: 0 }, () => {});\n",
+            "backend/pom.xml": "<surefire.rerunFailingTestsCount>0</surefire.rerunFailingTestsCount>\n",
+            "frontend/check.sh": "npx playwright test \\\n  --retries=0\ncurl --retry 3 \\\n  https://example.invalid\n",
+        })
+
+    def test_links_and_other_non_regular_files_are_not_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {"real/playwright.config.ts": "export default { retries: 0 };\n"})
+            os.mkfifo(os.path.join(root, "pipe.ts"))
+            os.symlink("/dev/zero", os.path.join(root, "zero.test.ts"))
+            os.symlink(os.path.join(root, "real"), os.path.join(root, "linked"))
+            code, out = run_script("check_no_retries.py", [root])
+            self.assertEqual(0, code, out)
 
     def test_every_finding_is_named_with_its_line(self):
         code, out = check({"frontend/playwright.config.ts": "a\nretries: 2,\n",

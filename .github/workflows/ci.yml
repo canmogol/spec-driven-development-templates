@@ -13,8 +13,11 @@ on:
 permissions:
   contents: read
 
+# An edit of the description runs in a group of its own, so it never cancels a run for new commits; each event still
+# runs every job: a run that skipped jobs on `edited` would report the required check green for the head and hide a
+# failure of the run for its commits.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
   cancel-in-progress: true
 
 jobs:

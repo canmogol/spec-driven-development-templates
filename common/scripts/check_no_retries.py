@@ -3,35 +3,39 @@
 
 | Runner | Setting read | Where |
 | --- | --- | --- |
-| Playwright | `retries:` | `playwright.config.*` and test files |
-| Vitest | `retry:` | `vitest.config.*`, `vite.config.*`, `vitest.workspace.*` and test files |
-| Jest | `jest.retryTimes(N)` | Test files, `jest.config.*` |
-| Maven Surefire and Failsafe | `rerunFailingTestsCount` (`<...>N</...>` or `...=N`) | Every file read |
+| Playwright | `retries:` | `playwright*.config.*` and test files |
+| Vitest | `retry:` | `vitest*.config.*`, `vite*.config.*`, `vitest.workspace.*` and test files |
+| Jest | `jest.retryTimes(N)` | Every JavaScript or TypeScript file |
+| Surefire, Failsafe | `rerunFailingTestsCount`, `surefire.` or `failsafe.` before it allowed | Every file read |
 | cargo nextest | `retries =` (`N` or `{ count = N }`); `NEXTEST_RETRIES` | `nextest.toml`; every file read |
 | Any of them, on a command line | `--retries N`, `--retries=N`, `--retry N` on a line naming it | Every file read |
 
-A setting passes only when its value is a literal `0`: `process.env.CI ? 2 : 0` fails. Test files are JavaScript or
+A setting passes only when its value is a literal `0` (or `false`): `process.env.CI ? 2 : 0` fails. A command line
+continued with `\\` is read as one line. Test files are JavaScript or
 TypeScript files named `*.test.*` or `*.spec.*`, or under a folder named `test`, `tests`, `e2e` or `__tests__`.
 Every file read means every text file but Markdown and Python (docs and these scripts' tests name the settings), in
-every folder but `.git` and built or downloaded ones. `go test` has no retry setting; `curl --retry` and Maven's
+every folder but `.git` and built or downloaded ones; links and other files that aren't regular are never followed
+or read. `go test` has no retry setting; `curl --retry` and Maven's
 resolver retries are not test retries. A retry loop written in a script is out of this check's reach.
 
 Usage: python3 -I scripts/check_no_retries.py [ROOT]
 """
 import os
 import re
+import stat
 import sys
 
 SKIP = {".git", "node_modules", "target", "dist", "build", "vendor", ".venv", "__pycache__", "coverage",
         "playwright-report", "test-results", ".ruff_cache"}
 JS = (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx")
-CONFIGS = ("playwright.config.", "vitest.config.", "vite.config.", "vitest.workspace.", "jest.config.")
+CONFIG = re.compile(r"^(?:(?:playwright|vitest|vite|jest)(?:[.-][\w-]+)*\.config|vitest\.workspace)\.")
 TEST_FOLDERS = {"test", "tests", "e2e", "__tests__"}
 VALUE = r"([^,}\n)]*)"
 JS_SETTINGS = [("retries", re.compile(r"\bretries\s*:\s*" + VALUE)),
-               ("retry", re.compile(r"\bretry\s*:\s*" + VALUE)),
-               ("jest.retryTimes", re.compile(r"\bretryTimes\s*\(\s*([^,)\n]*)"))]
-EVERYWHERE = [("rerunFailingTestsCount", re.compile(r"<rerunFailingTestsCount>\s*([^<]*)<")),
+               ("retry", re.compile(r"\bretry\s*:\s*" + VALUE))]
+JEST = ("jest.retryTimes", re.compile(r"\bretryTimes\s*\(\s*([^,)\n]*)"))
+EVERYWHERE = [("rerunFailingTestsCount",
+               re.compile(r"<(?:surefire\.|failsafe\.)?rerunFailingTestsCount>\s*([^<]*)<")),
               ("rerunFailingTestsCount", re.compile(r"rerunFailingTestsCount\s*=\s*([^\s\"']*)")),
               ("NEXTEST_RETRIES", re.compile(r"\bNEXTEST_RETRIES\s*[=:]\s*([^\s;]*)"))]
 RUNNER = re.compile(r"\b(playwright|vitest|jest|nextest)\b")
@@ -51,14 +55,32 @@ def nextest_value(value):
     return value
 
 
+def logical_lines(text):
+    """(first line number, line) with `\\`-continued lines joined."""
+    out, start, parts = [], None, []
+    for n, line in enumerate(text.splitlines(), 1):
+        start = start or n
+        if line.rstrip().endswith("\\"):
+            parts.append(line.rstrip()[:-1])
+            continue
+        out.append((start, " ".join([*parts, line])))
+        start, parts = None, []
+    if parts:
+        out.append((start, " ".join(parts)))
+    return out
+
+
 def findings_in(rel, text):
     name = os.path.basename(rel)
-    js = name.endswith(JS) and (name.startswith(CONFIGS) or is_test_file(rel, name))
+    any_js = name.endswith(JS)
+    js = any_js and (bool(CONFIG.match(name)) or is_test_file(rel, name))
     found = []
-    for n, line in enumerate(text.splitlines(), 1):
+    for n, line in logical_lines(text):
         hits = []
         if js:
             hits += [(setting, m.group(1)) for setting, p in JS_SETTINGS for m in p.finditer(line)]
+        if any_js:
+            hits += [(JEST[0], m.group(1)) for m in JEST[1].finditer(line)]
         hits += [(setting, m.group(1)) for setting, p in EVERYWHERE for m in p.finditer(line)]
         runner = RUNNER.search(line)
         if runner:
@@ -69,7 +91,7 @@ def findings_in(rel, text):
                 hits.append(("nextest retries", nextest_value(m.group(1))))
         for setting, value in hits:
             value = value.strip().strip("\"'")
-            if value != "0":
+            if value not in ("0", "false"):
                 found.append(f"{rel}:{n}: {setting} set to {value or '(nothing)'}; retries hide flaky tests, "
                              "set it to 0")
     return found
@@ -83,6 +105,8 @@ def findings(root):
             if name.endswith((".md", ".py")):
                 continue
             path = os.path.join(folder, name)
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                continue
             try:
                 with open(path, encoding="utf-8") as f:
                     text = f.read()

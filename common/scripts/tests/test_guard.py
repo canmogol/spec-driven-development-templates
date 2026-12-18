@@ -331,6 +331,90 @@ class ReviewTest(unittest.TestCase):
         code, out = self.review(filled)
         self.assertEqual(0, code, out)
 
+    def passes(self, body):
+        code, out = self.review(body)
+        self.assertEqual(0, code, out)
+        return out
+
+    def commit(self, files, message="More", mode=None):
+        write_tree(self.repo, files)
+        for name in files:
+            if mode:
+                os.chmod(os.path.join(self.repo, name), mode)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", message)
+        return self.sha("HEAD")
+
+    def test_the_newest_review_must_cover_the_heads_code(self):
+        first = self.code_commit()
+        record = f"## Review\n\nReviewed at {first}, depth normal\n"
+        self.passes(record)
+        self.commit({"docs/later.md": "More docs\n", "NOTES.md": "x\n"})
+        self.passes(record)
+        second = self.commit({"src/app.py": "x = 3\n"})
+        self.fails(record, "changed after the review at")
+        self.fails(record, "src/app.py")
+        # A new round at the head passes, whatever order the lines are in.
+        self.passes(f"## Review\n\nReviewed at {second[:7]}, depth deep\n\nReviewed at {first}, depth normal\n")
+
+    def test_a_status_that_says_not_done_fails_however_it_is_written(self):
+        head = self.code_commit()
+        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+        for status in ("`open`", "**open**", "_Open_", "open.", "Open: later", "todo", "TBD", "pending", "-", "—",
+                       "?", "n/a", "WIP"):
+            with self.subTest(status=status):
+                self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | high | a:1 | Bad | "
+                           f"{status} |\n", "R1")
+        for status in (f"fixed in `{head[:7]}`", "**Fixed** in abc1234", "Stands: the spec asks for it"):
+            with self.subTest(status=status):
+                self.passes(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | high | a:1 | Bad | "
+                            f"{status} |\n")
+
+    def test_what_counts_as_docs(self):
+        self.commit({"src/old.py": "y = 1\n"}, "Add old")
+        base = self.base
+        cases = {
+            "a deleted code file": lambda: (os.remove(os.path.join(self.repo, "src/old.py")),
+                                            self.commit({}, "Delete")),
+            "code renamed to .md": lambda: (git(self.repo, "mv", "src/old.py", "src/old.md"),
+                                            self.commit({}, "Rename")),
+            "an executable .md": lambda: self.commit({"docs/run.md": "#!/bin/sh\n"}, mode=0o755),
+            "AGENTS.md": lambda: self.commit({"AGENTS.md": "merge: person\n"}),
+            "a nested AGENTS.md": lambda: self.commit({"backend/AGENTS.md": "x\n"}),
+            "CLAUDE.md": lambda: self.commit({"CLAUDE.md": "x\n"}),
+        }
+        for name, change in cases.items():
+            with self.subTest(case=name):
+                git(self.repo, "switch", "-q", "-C", "case", self.sha("001-thing"))
+                self.base = self.sha("001-thing")
+                change()
+                self.fails("## Review\n\n", "no `Reviewed at")
+        self.base = base
+
+    def test_code_blocks_and_comments_are_not_records(self):
+        head = self.code_commit()
+        for body in (f"```\n## Review\n\nReviewed at {head}, depth normal\n```\n",
+                     f"## Review\n\n~~~text\nReviewed at {head}, depth normal\n~~~\n",
+                     f"## Review\n\n<!-- unclosed\nReviewed at {head}, depth normal\n"):
+            with self.subTest(body=body):
+                self.fails(body, "check-review: no `")
+        # A finding table in a code block isn't read either.
+        self.passes(f"## Review\n\nReviewed at {head}, depth normal\n\n```\n| ID | Status |\n| --- | --- |\n"
+                    "| R1 | open |\n```\n")
+
+    def test_findings_tables_in_any_shape_are_read(self):
+        head = self.code_commit()
+        record = f"## Review\n\nReviewed at {head}, depth normal\n\n"
+        self.fails(record + "| ID | Severity | Problem |\n| --- | --- | --- |\n| R1 | high | Bad |\n",
+                   "has no Status column")
+        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+        self.passes(record + table + "| R1 | high | a:1 | `a \\| b` | fixed in abc1234 |\n")
+        self.fails(record + table + "| R1 | high | a:1 | `a \\| b` | open |\n", "R1 is open")
+        self.fails(record + "ID | Severity | Status\n--- | --- | ---\nR1 | high | open\n", "R1 is open")
+        self.fails(record + "### Round 2\n\n" + table + "| R2 | low | a:1 | Name | open |\n", "R2 is open")
+        # Tables without finding columns (an AC table, say) need no Status.
+        self.passes(record + "| AC | Proven by |\n| --- | --- |\n| AC-01 | |\n")
+
     def test_an_unreadable_range_is_an_error(self):
         code, out = run_script("guard.py", ["check-review", "0" * 40, "HEAD", "-"], cwd=self.repo, stdin="")
         self.assertEqual(2, code, out)
