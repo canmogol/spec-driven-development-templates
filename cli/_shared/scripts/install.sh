@@ -164,6 +164,8 @@ stage_docs() {
   fi
   mkdir -p "$doc_dir" || return 1
   stage=$(mktemp -d "$doc_dir/.$name-docs.XXXXXX") || return 1
+  # mktemp -d makes it 0700 and mv keeps that; the docs are for everyone on the machine.
+  chmod 755 "$stage" || return 1
   for f in README.md LICENSE THIRD-PARTY-NOTICES.md; do
     [ ! -f "$src/$f" ] || cp "$src/$f" "$stage/$f" || return 1
   done

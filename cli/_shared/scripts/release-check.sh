@@ -124,6 +124,9 @@ if [ -f "$docs/README.md" ] && cmp -s "$docs/THIRD-PARTY-NOTICES.md" "$work/unpa
   && says "license notices are in $docs"; then
   pass "docs installed in share/doc/$name"
 else fail "docs not installed in $docs: $(cat "$work/out")"; fi
+# The doc folder is readable by everyone, as after `sudo sh install.sh` into /usr/local (mktemp -d makes 0700).
+mode=$(ls -ld "$docs" | cut -c1-10)
+if [ "$mode" = drwxr-xr-x ]; then pass "doc folder mode $mode"; else fail "doc folder mode is $mode, not drwxr-xr-x"; fi
 
 # An explicit --doc-dir that can't be written (a file is in the way): refused before anything is installed.
 : >"$work/in-the-way"
