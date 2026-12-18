@@ -8,10 +8,10 @@ Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with o
 - [x] T001 Inventory section 18, one row per item, and the totals (AC-05)
 
 ## Group 2 — The script
-- [ ] T002 Tests for license expressions, known texts, the allowlist, exceptions, the output and `main` (`check` on a changed, missing and no longer shipped file; `update` removing stale files), then `common/scripts/third_party_notices.py` (AC-01, AC-02, AC-03)
-- [ ] T003 Tests of each reader against small real Go, cargo and npm projects and a stand-in Maven, showing a new dependency changes the output (AC-01, AC-03)
-- [ ] T004 [P] `common/config/license-allowlist.json` and the SPDX texts in `common/config/license-texts/` (AC-02, AC-03)
-- [ ] T005 [P] `check_placeholders.py` and `check_generated.py` skip the copied third-party texts, with tests (AC-01)
+- [x] T002 Tests for license expressions, known texts, the allowlist, exceptions, the output and `main` (`check` on a changed, missing and no longer shipped file; `update` removing stale files), then `common/scripts/third_party_notices.py` (AC-01, AC-02, AC-03)
+- [x] T003 Tests of each reader against small real Go, cargo and npm projects and a stand-in Maven, showing a new dependency changes the output (AC-01, AC-03)
+- [x] T004 [P] `common/config/license-allowlist.json` and the SPDX texts in `common/config/license-texts/` (AC-02, AC-03)
+- [x] T005 [P] `check_placeholders.py` and `check_generated.py` skip the copied third-party texts, with tests (AC-01)
 
 ## Group 3 — The stacks
 - [ ] T006 Each stack's `third-party-notices.json`, and its notices written from a generated project and copied back (AC-01, AC-02)

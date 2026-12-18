@@ -3,7 +3,8 @@
 executable, CLAUDE.md is the one pointer line, each chosen part has its folder, its stack's files and its
 workflows, and the files of the combined/ folders its parts call for (new_project.py, "Combinations") are there.
 Fill-in placeholders (`<Capitalised text>`) may stay only where the project fills them in: none in a part's Markdown
-files, and no placeholder row in a table that a part's testing.md, threat-model.md or tech-stack.md added rows to.
+files (but the third-party texts of its license notices, written from the packages' own), and no placeholder row
+in a table that a part's testing.md, threat-model.md or tech-stack.md added rows to.
 
 Usage: python3 -I scripts/check_generated.py TARGET [--part TYPE/STACK]...
 """
@@ -26,6 +27,8 @@ CODE = re.compile(r"`[^`\n]*`|<!--.*?-->")
 SHARED = "_shared"
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 POINTER = "Read and follow AGENTS.md.\n"
+# A part's license notices: copied from third-party packages by scripts/third_party_notices.py, not written here.
+NOTICES = ("THIRD-PARTY-NOTICES.md", "third-party-licenses")
 
 
 def common_files():
@@ -156,7 +159,7 @@ def problems(target, parts):
             path = os.path.join(target, rel)
             if not os.path.isfile(path):
                 found.append(f"{rel}: missing for --part {part}")
-            elif rel.endswith(".md"):
+            elif rel.endswith(".md") and not any(n in rel.split(os.sep) for n in NOTICES):
                 with open(path, encoding="utf-8") as f:
                     found += [f"{rel}: placeholder {p} left by --part {part}" for p in fill_ins(f.read())]
         found += sorted(set(leftover_rows(target, part)))
