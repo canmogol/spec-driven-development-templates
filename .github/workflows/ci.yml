@@ -556,9 +556,10 @@ jobs:
 
   # A code pull request merges only with an independent review recorded in its description, every finding answered
   # (common/docs/review.md, D-037). Docs-only pull requests pass without one; editing the description reruns it.
+  # Dependabot's pull requests skip it (D-038): their CI, pins and lockfile checks still run.
   review:
     name: review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -575,8 +576,8 @@ jobs:
         run: printf '%s\n' "$BODY" | python3 -I common/scripts/guard.py check-review "$BASE" "$HEAD" -
 
   # The one check branch protection requires (.github/required-checks, D-032): it runs after every job above, even
-  # when one fails, and passes only when each passed. attribution is skipped by design on pushes and Dependabot's
-  # pull requests, review on pushes; any other skipped, failed or cancelled job fails it. scripts/check_ci_gate.py
+  # when one fails, and passes only when each passed. attribution and review are skipped by design on pushes and
+  # Dependabot's pull requests; any other skipped, failed or cancelled job fails it. scripts/check_ci_gate.py
   # lint (in the lint job) fails when a job is missing from needs.
   ci:
     name: ci

@@ -105,8 +105,9 @@ jobs:
 
       # A code pull request merges only with an independent review recorded in its description, every finding
       # answered (docs/review.md). The workflow runs on `edited`, so filling in the description reruns this.
+      # Dependabot's pull requests skip it: their tests, pins and lockfile checks still run.
       - name: review
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}

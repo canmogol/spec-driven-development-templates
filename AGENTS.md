@@ -34,7 +34,7 @@ project together. **The docs in this repo are the source of truth.**
    findings go in the description's `## Review` section, never as review comments, in the plain format of
    `common/docs/review.md` (The report): every Status `fixed in <sha>` or `stands: <reason>`; the `review` job
    (`common/scripts/guard.py check-review`) fails until it is there with every finding answered. The deep areas here
-   are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the
+   (D-039) are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the
    workflows' permissions and anything that downloads or runs a tool.
 6. Branch protection requires the `ci` job, which needs every other CI job (D-032): a new job goes into its `needs:`.
    A developer turns protection on (`CONTRIBUTING.md`, Branch protection); an agent runs `protect_branch.py` only
