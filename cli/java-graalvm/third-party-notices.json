@@ -1,0 +1,16 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part, and the licenses allowed here beyond config/license-allowlist.json, each with the reason (cli/README.md, Third-party notices).",
+  "ecosystem": "maven",
+  "built-in": [
+    {
+      "name": "Oracle GraalVM Native Image: the runtime and the JDK class library compiled into the binary",
+      "version": "the GraalVM for JDK 25 release that builds it (.github/actions/cli-setup)",
+      "license": "GFTC",
+      "copyright": "Copyright (c) Oracle and/or its affiliates",
+      "allow": [
+        "GFTC"
+      ],
+      "why": "The GraalVM Free Terms and Conditions let the binaries Native Image builds be shipped, free of charge; not for a fee."
+    }
+  ]
+}
