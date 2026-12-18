@@ -398,6 +398,10 @@ class ReviewTest(unittest.TestCase):
                      f"## Review\n\n<!-- unclosed\nReviewed at {head}, depth normal\n"):
             with self.subTest(body=body):
                 self.fails(body, "check-review: no `")
+        # `<!--` in inline code opens no comment: the rows after it are still read.
+        table = "| ID | Severity | Where | Problem | Status |\n| --- | --- | --- | --- | --- |\n"
+        self.fails(f"## Review\n\nReviewed at {head}, depth normal\n\n{table}| R1 | low | a:1 | An unclosed `<!--` | "
+                   "fixed in abc1234 |\n| R2 | low | a:1 | Bad | open |\n", "R2 is open")
         # A finding table in a code block isn't read either.
         self.passes(f"## Review\n\nReviewed at {head}, depth normal\n\n```\n| ID | Status |\n| --- | --- |\n"
                     "| R1 | open |\n```\n")

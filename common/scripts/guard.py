@@ -72,6 +72,7 @@ REVIEWED = re.compile(r"^\W*Reviewed at\b(.*)$", re.IGNORECASE)
 REVIEWED_LINE = re.compile(r"^\s*`?([0-9a-fA-F]{7,40})`?\s*,\s*depth\s+`?([A-Za-z-]+)`?\W*$")
 DEPTHS = ("deep", "normal")
 NOT_DOCS = {"AGENTS.md", "CLAUDE.md"}
+COMMENT_OR_CODE = re.compile(r"(`+)[^`\n]*?\1|<!--.*?(?:-->|\Z)", re.DOTALL)
 FINDING_COLUMNS = {"id", "severity", "problem", "finding"}
 NOT_DONE = {"open", "todo", "to do", "tbd", "pending", "wip", "n/a", "na", "none", "unfixed", "not fixed",
             "not done", "later"}
@@ -468,7 +469,9 @@ def changed_code(cwd, a, b):
 def body_lines(body):
     """The body's lines without HTML comments (an unclosed one runs to the end) and fenced code blocks."""
     out, fence = [], None
-    for line in re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.DOTALL).splitlines():
+    # A comment runs to its `-->` or the end; `<!--` inside an inline code span opens none.
+    text = COMMENT_OR_CODE.sub(lambda m: "" if m.group(0).startswith("<!--") else m.group(0), body)
+    for line in text.splitlines():
         m = re.match(r"\s*(```+|~~~+)", line)
         if fence:
             if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
