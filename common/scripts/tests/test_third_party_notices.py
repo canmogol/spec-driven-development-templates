@@ -864,5 +864,60 @@ class MavenListTest(MavenReaderTest):
             self.assertEqual(1, len(self.read(root, [("org.example", "a", "1.0", a)])))
 
 
+class BootJarTest(MavenReaderTest):
+    """R3: the Boot jar is found by its .jar.original, whatever the version or finalName; a Spring Boot build without
+    it fails instead of skipping the check."""
+
+    BOOT_POM = ('<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>app</artifactId>'
+                "<version>${revision}</version><build><finalName>shipped</finalName><plugins><plugin>"
+                "<groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>"
+                "</plugin></plugins></build></project>")
+    PLAIN_POM = ('<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>app</artifactId>'
+                 "<version>1.0</version></project>")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        repo = os.path.join(self.root, "repo")
+        mit = "<licenses><license><name>MIT License</name></license></licenses>"
+        self.jars = [("org.example", "a", "1.0", self.artifact(repo, "org.example", "a", "1.0", mit,
+                                                               {"META-INF/LICENSE": MIT}))]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def jar(self, name, entries=("BOOT-INF/lib/a-1.0.jar",)):
+        os.makedirs(os.path.join(self.root, "target"), exist_ok=True)
+        with zipfile.ZipFile(os.path.join(self.root, "target", name), "w") as z:
+            for e in entries:
+                z.writestr(e, "")
+
+    def test_the_boot_jar_is_found_by_its_original_whatever_its_name(self):
+        write_tree(self.root, {"pom.xml": self.BOOT_POM, "target/shipped.jar.original": ""})
+        self.jar("shipped.jar", ("BOOT-INF/lib/a-1.0.jar", "BOOT-INF/lib/extra-2.0.jar"))
+        with self.assertRaisesRegex(tpn.NoticeError, "shipped.jar: extra-2.0.jar"):
+            self.read(self.root, self.jars)
+
+    def test_a_spring_boot_build_without_its_boot_jar_fails(self):
+        write_tree(self.root, {"pom.xml": self.BOOT_POM})
+        self.jar("shipped.jar")
+        with self.assertRaisesRegex(tpn.NoticeError, "no Spring Boot jar"):
+            self.read(self.root, self.jars)
+
+    def test_two_originals_fail(self):
+        write_tree(self.root, {"pom.xml": self.BOOT_POM, "target/a.jar.original": "", "target/b.jar.original": ""})
+        self.jar("a.jar")
+        self.jar("b.jar")
+        with self.assertRaisesRegex(tpn.NoticeError, "more than one"):
+            self.read(self.root, self.jars)
+
+    def test_no_build_and_a_plain_jar_are_not_checked(self):
+        write_tree(self.root, {"pom.xml": self.BOOT_POM})
+        self.assertEqual(1, len(self.read(self.root, self.jars)))
+        write_tree(self.root, {"pom.xml": self.PLAIN_POM})
+        self.jar("app-1.0.jar", ("BOOT-INF/lib/whatever.jar",))
+        self.assertEqual(1, len(self.read(self.root, self.jars)))
+
+
 if __name__ == "__main__":
     unittest.main()

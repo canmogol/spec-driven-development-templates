@@ -482,15 +482,25 @@ def pom_runtime_dependencies(part_dir):
 
 
 def boot_jar(part_dir):
-    """Spring Boot's repackaged jar: target/ARTIFACTID-VERSION.jar with the plain jar kept beside it as .original;
-    None when there is none (no build yet, or not a Spring Boot part)."""
-    path = os.path.join(part_dir, "pom.xml")
-    if not os.path.isfile(path):
-        return None
-    pom = _strip(ET.parse(path).getroot())
-    version = _text(pom, "version") or _text(pom, "parent/version")
-    jar = os.path.join(part_dir, "target", f"{_text(pom, 'artifactId')}-{version}.jar")
-    return jar if os.path.isfile(jar) and os.path.isfile(jar + ".original") else None
+    """Spring Boot's repackaged jar: the jar beside the one target/*.jar.original (the plain jar the plugin keeps),
+    whatever its version or finalName. None when nothing was packaged, or the part doesn't use the Boot plugin; a
+    Boot build that packaged a jar but left no single .original fails, so the check is never skipped unseen."""
+    target = os.path.join(part_dir, "target")
+    names = sorted(os.listdir(target)) if os.path.isdir(target) else []
+    originals = [n for n in names if n.endswith(".jar.original")]
+    if len(originals) > 1:
+        raise NoticeError(f"{target} has more than one .jar.original ({', '.join(originals)}); clean the build")
+    jar = os.path.join(target, originals[0][:-len(".original")]) if originals else None
+    if jar is not None and os.path.isfile(jar):
+        return jar
+    pom_path = os.path.join(part_dir, "pom.xml")
+    boot = os.path.isfile(pom_path) and any(
+        _text(pl, "artifactId") == "spring-boot-maven-plugin"
+        for pl in _strip(ET.parse(pom_path).getroot()).findall("build/plugins/plugin"))
+    if boot and (jar is not None or any(n.endswith(".jar") for n in names)):
+        raise NoticeError(f"{target}: the build packaged a jar but there is no Spring Boot jar beside a "
+                          ".jar.original, so the jars it ships can't be checked; run the package again")
+    return None
 
 
 def boot_jar_extras(part_dir, listed):
