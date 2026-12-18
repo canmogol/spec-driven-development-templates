@@ -114,4 +114,5 @@ The lead records the answers in `product/decisions.md` once the user confirms; u
 | An npm package that is optional and platform-specific isn't installed on this machine | `check` fails naming it; none of the stacks has one today |
 | A package name that a `.gitignore` or the generator skips (`dist`, `target`) as a folder under `third-party-licenses/` | Each copy's folder ends in `@VERSION`, so only a scoped or nested name could match; CI's `check` would fail on the missing file |
 | Tool output that changes between releases (Maven's list format) | The parser fails on a line it can't read instead of skipping it |
+| A restriction written into a copyright holder's own name, with no sentence break ("Copyright 2020 Ada the software may not be sold"), reads as a name and the text still matches | Stands: the line is copied verbatim into the notices, so it shows in the diff `update` writes, where the person refreshing them reads it; a length cap or word list would only move the edge |
 | The notices grow with the dependencies (the Java backend's is about 40 jars) | Text, compressed in the archive and the bundle; carried because the licenses ask for it |
