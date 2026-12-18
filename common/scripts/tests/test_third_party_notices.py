@@ -206,20 +206,32 @@ class FilesTest(unittest.TestCase):
             raw = b"Copyright 2020 Ada\r\nLicense \xff\xfe text without a newline"
             with open(os.path.join(root, "LICENSE"), "wb") as f:
                 f.write(raw)
-            files = tpn.package_files(root)
+            files, _ = tpn.package_files(root)
             _, out = build([pkg("lib", files=files)])
             self.assertEqual(raw, out["third-party-licenses/lib@1.0.0/LICENSE"])
 
-    def test_a_link_or_a_path_outside_the_package_fails(self):
+    def test_a_link_or_a_path_outside_the_package_is_no_license_file(self):
+        # N5: never followed or copied; the package goes the way of one with no license file, with the reason.
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "pkg"))
             write_tree(root, {"secret.txt": "not a license\n"})
             os.symlink(os.path.join(root, "secret.txt"), os.path.join(root, "pkg", "LICENSE"))
-            with self.assertRaisesRegex(tpn.NoticeError, "is a link"):
-                tpn.package_files(os.path.join(root, "pkg"))
-            os.remove(os.path.join(root, "pkg", "LICENSE"))
-            with self.assertRaisesRegex(tpn.NoticeError, "outside"):
-                tpn.package_files(os.path.join(root, "pkg"), ["../secret.txt"])
+            files, skipped = tpn.package_files(os.path.join(root, "pkg"), ["../secret.txt"])
+            self.assertEqual({}, files)
+            self.assertEqual(["LICENSE is a link, not followed", "../secret.txt is outside the package"], skipped)
+
+    def test_the_exception_path_takes_a_package_whose_license_file_is_a_link(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {"secret.txt": "x\n", "app/package-lock.json": json.dumps(
+                {"lockfileVersion": 3, "packages": {"": {}, "node_modules/odd": {"version": "1.0.0"}}}),
+                "app/node_modules/odd/package.json": json.dumps({"name": "odd", "version": "1.0.0"})})
+            os.symlink(os.path.join(root, "secret.txt"), os.path.join(root, "app/node_modules/odd/LICENSE"))
+            pkgs = tpn.read_npm(os.path.join(root, "app"), {})
+            self.assertEqual({}, pkgs[0]["files"])
+            with self.assertRaisesRegex(tpn.NoticeError, "LICENSE is a link, not followed"):
+                build(pkgs)
+            exc = {"exceptions": {"odd": {"license": "MIT", "why": "read upstream", "sha256": tpn.files_sha256({})}}}
+            self.assertIn("| `odd` | 1.0.0 | MIT |", build(pkgs, exc)[0])
 
 
 class MavenTest(unittest.TestCase):

@@ -326,25 +326,29 @@ def run(cmd, cwd, env=None):
 
 
 def package_files(folder, extra=()):
-    """{name: bytes} for the license, notice and copying files at the top of a package folder, and `extra` paths
-    (cargo's license-file). A link, or a path that leads out of the folder, fails: nothing outside the package is
-    copied."""
-    files = {}
+    """({name: bytes}, [reasons]) for the license, notice and copying files at the top of a package folder, and
+    `extra` paths (cargo's license-file). A link, or a path that leads out of the folder, is never followed or
+    copied: it counts as no license file, and the reason is returned for the package's notice of what is unknown."""
+    files, skipped = {}, []
     if not os.path.isdir(folder):
-        return files
+        return files, skipped
     real = os.path.realpath(folder)
     names = [n for n in sorted(os.listdir(folder)) if LICENSE_NAME.match(n)]
     for name in [*names, *extra]:
         path = os.path.join(folder, name)
         rel = os.path.relpath(os.path.normpath(path), folder).replace(os.sep, "/")
         if os.path.islink(path):
-            raise NoticeError(f"{folder}: {name} is a link; a license file is copied only from the package itself")
-        if rel.startswith("../") or os.path.commonpath([real, os.path.realpath(path)]) != real:
-            raise NoticeError(f"{folder}: {name} is outside the package")
-        if os.path.isfile(path):
+            skipped.append(f"{name} is a link, not followed")
+        elif rel.startswith("../") or os.path.commonpath([real, os.path.realpath(path)]) != real:
+            skipped.append(f"{name} is outside the package")
+        elif os.path.isfile(path):
             with open(path, "rb") as f:
                 files[rel] = f.read()
-    return files
+    return files, skipped
+
+
+def unknown_reason(reason, skipped):
+    return "; ".join([reason, *skipped])
 
 
 def text_of(data):
@@ -611,7 +615,7 @@ def read_go(part_dir, settings, texts_dir):
             info = json.loads(run(["go", "mod", "download", "-json", f"{path}@{version}"], part_dir,
                                   go_env(os.environ, "", "")))
             folder = info.get("Dir", "")
-        files = package_files(folder)
+        files, skipped = package_files(folder)
         ids, unknown = [], ""
         for name, text in sorted(files.items()):
             if not GO_LICENSE.match(name):
@@ -624,7 +628,7 @@ def read_go(part_dir, settings, texts_dir):
             if spdx not in ids:
                 ids.append(spdx)
         if not ids and not unknown:
-            unknown = "it has no LICENSE file"
+            unknown = unknown_reason("it has no LICENSE file", skipped)
         pkgs.append(package(path, version, " AND ".join(ids) or None, files, unknown=unknown))
     return pkgs
 
@@ -677,9 +681,10 @@ def read_cargo(part_dir, settings):
     for (name, version), p in sorted(found.items()):
         folder = os.path.dirname(p["manifest_path"])
         extra = [p["license_file"]] if p.get("license_file") else []
-        files = package_files(folder, extra)
+        files, skipped = package_files(folder, extra)
         declared = p.get("license") or None
-        unknown = "" if declared else ("its license is only in " + extra[0] if extra else "it names no license")
+        unknown = "" if declared else unknown_reason(
+            "its license is only in " + extra[0] if extra else "it names no license", skipped)
         pkgs.append(package(name, version, declared, files, ", ".join(p.get("authors") or []), "Cargo.toml",
                             unknown=unknown))
     return pkgs
@@ -729,8 +734,9 @@ def read_npm(part_dir, settings):
     pkgs = []
     for (name, version), (folder, meta, entry) in sorted(found.items()):
         declared = npm_license(meta) or entry.get("license") or None
-        pkgs.append(package(name, version, declared, package_files(folder), npm_holder(meta), "package.json",
-                            unknown="" if declared else "its package.json names no license"))
+        files, skipped = package_files(folder)
+        pkgs.append(package(name, version, declared, files, npm_holder(meta), "package.json",
+                            unknown="" if declared else unknown_reason("its package.json names no license", skipped)))
     return pkgs
 
 
