@@ -1,5 +1,6 @@
 # The templates' own checks: lint the scripts and workflows (here and in common/), run the tests, generate projects
-# covering every stack and run each project's own checks, and refuse attribution lines on pull requests.
+# covering every stack and run each project's own checks, refuse attribution lines on pull requests, and hold a code
+# pull request until its description records an independent review (D-037).
 name: ci
 
 on:
@@ -12,8 +13,11 @@ on:
 permissions:
   contents: read
 
+# An edit of the description runs in a group of its own, so it never cancels a run for new commits; each event still
+# runs every job: a run that skipped jobs on `edited` would report the required check green for the head and hide a
+# failure of the run for its commits.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
   cancel-in-progress: true
 
 jobs:
@@ -87,6 +91,9 @@ jobs:
       - name: inventory totals
         run: python3 -I scripts/count_inventory.py
 
+      - name: no test retries in the templates
+        run: python3 -I common/scripts/check_no_retries.py .
+
   # Every stack is generated at least once; each project then runs the checks its own CI would run.
   generate:
     name: generate (${{ matrix.name }})
@@ -150,6 +157,7 @@ jobs:
           python3 -I scripts/check_lockfiles.py .
           python3 -I scripts/check_specs.py .
           python3 -I scripts/check_required_checks.py .
+          python3 -I scripts/check_no_retries.py .
           python3 -I scripts/check_placeholders.py .
 
       - name: The project's first commit, with the guards on
@@ -546,18 +554,38 @@ jobs:
           python3 -I common/scripts/guard.py check-commits "$BASE" "$HEAD"
           printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 -I common/scripts/guard.py check-text -
 
+  # A code pull request merges only with an independent review recorded in its description, every finding answered
+  # (common/docs/review.md, D-037). Docs-only pull requests pass without one; editing the description reruns it.
+  review:
+    name: review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The review record in the description
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$BODY" | python3 -I common/scripts/guard.py check-review "$BASE" "$HEAD" -
+
   # The one check branch protection requires (.github/required-checks, D-032): it runs after every job above, even
   # when one fails, and passes only when each passed. attribution is skipped by design on pushes and Dependabot's
-  # pull requests; any other skipped, failed or cancelled job fails it. scripts/check_ci_gate.py lint (in the lint
-  # job) fails when a job is missing from needs.
+  # pull requests, review on pushes; any other skipped, failed or cancelled job fails it. scripts/check_ci_gate.py
+  # lint (in the lint job) fails when a job is missing from needs.
   ci:
     name: ci
     if: always()
-    needs: [lint, test, generate, cli, codeql, fullstack, combined, attribution]
+    needs: [lint, test, generate, cli, codeql, fullstack, combined, attribution, review]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      MAY_SKIP: attribution
+      MAY_SKIP: attribution review
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

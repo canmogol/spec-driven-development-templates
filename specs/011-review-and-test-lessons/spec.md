@@ -1,6 +1,6 @@
 # Spec 011 — Independent review and testing lessons
 
-Status: Ready · Phase: P4 · Created: 2026-12-17
+Status: Done · Phase: P4 · Created: 2026-12-17
 
 ## Summary
 
@@ -31,11 +31,11 @@ set to retry, and guidance on when each kind of test is worth adding.
 | Procedure | `common/docs/review.md`: who reviews (a fresh agent or person who didn't write the change and hasn't read the author's notes), the depth table (deep for the areas the threat model names, normal for other code, tests, scripts, CI and the build, none for docs only), what to look for in order (security, correctness, rules, tests, records), every finding verified with quoted lines and a concrete input or sequence, the report table, and what happens after |
 | Depth table | Its deep row is `<Areas from docs/threat-model.md>`, a placeholder the project fills in Phase 0, so `check_placeholders.py` catches it |
 | Redesign rule | In `review.md`: when two rounds in a row each find a new problem in the same area, the author stops patching, writes a simpler design in the PR description, and the next round reviews that design |
-| PR template | A `## Review` section: `Reviewed at <sha>, depth <deep or normal>`, a findings table (ID, severity, file:line, problem, status: `fixed in <sha>` or the reason it stands), and `none (docs only)` for docs-only changes |
+| PR template | A `## Review` section: `Reviewed at <sha>, depth <deep or normal>`, a findings table (ID, severity, file:line, problem, status: `fixed in <sha>` or `stands: <reason>`), and `none (docs only)` for docs-only changes |
 | Merge gate | Step 7 of the spec flow gains: the review is done at the head's code (a later change to reviewed code is reviewed again) and every finding is fixed or answered. With `merge: person` the agent still runs the review and reports it with the PR. Findings live in the description, never as review comments |
-| Tool check | `scripts/guard.py check-review`, run in CI on pull requests (opened, edited, synchronized): a PR that changes anything outside `*.md`, `docs/` and `CHANGELOG.md` needs a `Reviewed at` line naming a commit of the PR and a depth, and no finding whose status is empty or `open`. It fails with what's missing; the PR passes once the description is edited |
+| Tool check | `scripts/guard.py check-review`, run in CI on pull requests (opened, edited, synchronized): a PR that changes anything but non-executable `*.md` files (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/` and `.github/` count as code) needs one plain `## Review` section with a `Reviewed at` line naming a commit of the PR and a depth, the newest at the head's code, and every finding's status `fixed in <sha>` or `stands: <reason>`. It fails with what's missing; the PR passes once the description is edited. Strict and plain after two review rounds found ways to hide a record in free Markdown (the redesign rule) |
 | Flaky tests | `common/docs/testing/README.md` gains a `## Flaky tests` section and a `Known flaky` table (test, how it fails, since, cause or the spec that fixes it). A flaky test is fixed at its cause or recorded there the day it's seen; CI is never rerun to get past it (spec flow step 6 already says so) |
-| No retries | `scripts/check_no_retries.py` in the `common` job: fails on test-runner retry settings above 0 in the stacks' files: Playwright `retries`, Vitest and Jest `retry`/`retryTimes`, Maven Surefire and Failsafe `rerunFailingTestsCount`, `cargo nextest` `retries`. `go test` has no retry setting; a retry loop in a script is out of its reach, and the docs say so |
+| No retries | `scripts/check_no_retries.py` in the `common` job: fails on test-runner retry settings above 0 in the stacks' files: Playwright `retries`, Vitest and Jest `retry`/`retryTimes`, Maven Surefire and Failsafe `rerunFailingTestsCount`, Gradle `maxRetries`, `cargo nextest` `retries`. `go test` has no retry setting; a retry loop in a script is out of its reach, and the docs say so |
 | More test kinds | `docs/testing/README.md` gains `## Other kinds of tests`: one row each for contract, load, chaos, soak, differential, benchmarks in CI, model-based: what it finds, the sign that it's worth adding, and where its row goes once added |
 | Inventory | Rows in `docs/inventory.md` section 17 for each item, sourced from the source project's decisions |
 

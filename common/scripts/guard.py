@@ -10,6 +10,7 @@
 | Git hooks stay on (`core.hooksPath` stays `.githooks`) | `agent-hook` |
 | Branch protection is set by a developer: no `protect_branch.py` (but `--dry-run`, `--verify`) | `agent-hook` |
 | No `gh pr merge` when `AGENTS.md` says `merge: person` | `agent-hook` |
+| A code PR records an independent review with every finding answered (`docs/review.md`) | CI (`check-review`) |
 
 Protected branches: `$GUARD_PROTECTED` (space-separated), else `git config --get-all guard.protected`, else main
 and master. Attribution: a `Co-Authored-By:` trailer (unless listed in `.guard/co-authors`, one `Name <email>` per
@@ -23,6 +24,31 @@ Usage:
   guard.py agent-hook              a coding agent's pre-tool hook: JSON on stdin, exit 2 blocks the command
   guard.py check-commits BASE HEAD CI: the messages of the commits in BASE..HEAD
   guard.py check-text FILE|-       CI: a PR title and body, or any text
+  guard.py check-review BASE HEAD FILE|-
+                                   CI: a PR body's `## Review` record, for the PR's commits BASE..HEAD
+
+check-review reads the PR's diff from the merge base to HEAD, renames as a deletion and an addition. Docs are regular,
+non-executable `*.md` files, but never `AGENTS.md`, `CLAUDE.md` or `SKILL.md` (anywhere) or a file under `.claude/`
+or `.github/`: agents and the guards read those. A PR that changes docs only passes. Any other PR needs a Review
+section in the strict, plain format of `docs/review.md`; anything ambiguous fails:
+
+1. Exactly one `## Review` heading; the section runs to the next `#` or `##` heading.
+2. Plain text: no `<!--`, `-->`, ``` or `~~~`, no HTML tag (`<` and a letter or `/`), no line that starts with `>`,
+   four spaces or a tab.
+3. At least one `Reviewed at <sha>, depth <deep|normal>` line, each at the start of its line, naming one commit of
+   BASE..HEAD. None of the PR's code changed between the newest (nearest HEAD) and HEAD; code merged in from BASE
+   doesn't count.
+4. Tables are runs of lines with a `|`: rows start and end with `|`, a `| --- |` row comes second, a header cell is
+   `Status`, every row has the header's cell count.
+5. Each Status is `fixed in <sha>` (commits of BASE..HEAD, joined by `, ` or ` and `) or `stands: <reason>`.
+
+Only `\n` ends a line (a trailing `\r` is dropped) and only ASCII spaces and tabs are blanks. A non-blank line right
+after a table fails: GitHub would show it as one more row. `\\|` is a pipe inside a cell. Exit 1 names each problem; 2
+when a diff or the range can't be read.
+
+The check catches honest mistakes: no record, a stale one, an unfinished finding. It can't stop a record written to
+mislead on purpose (a false `fixed in`, Markdown crafted to render differently on GitHub); the reviewer's independence
+and people reading the record cover that (`docs/review.md`, What the check can't do).
 """
 import json
 import os
@@ -47,6 +73,13 @@ HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 PUSH_VALUE_OPTIONS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 MERGE_SETTING = re.compile(r"^merge:\s*(agent|person)\s*$", re.MULTILINE)
 API_WRITE_OPTIONS = {"-f", "-F", "--field", "--raw-field", "--input"}
+REVIEW_HEADING = re.compile(r"##[ \t]+Review[ \t]*")
+REVIEWED_LINE = re.compile(r"Reviewed at ([0-9a-fA-F]{7,40}), depth ([A-Za-z-]+)")
+DEPTHS = ("deep", "normal")
+NOT_DOCS = {"AGENTS.md", "CLAUDE.md", "SKILL.md"}
+NOT_DOCS_FOLDERS = (".claude/", ".github/")
+BLANK = " \t"
+NOT_PLAIN = re.compile(r"<!--|-->|```|~~~|<[A-Za-z/]")
 
 
 def git_out(cwd, *args):
@@ -411,6 +444,182 @@ def check_text(path):
     return 1 if found else 0
 
 
+def is_docs(mode, path):
+    """Docs: a regular, non-executable `*.md` file that no agent or guard reads for instructions or settings."""
+    if mode != "100644" or not path.endswith(".md") or os.path.basename(path) in NOT_DOCS:
+        return False
+    return not path.startswith(NOT_DOCS_FOLDERS)
+
+
+def changed_code(cwd, a, b):
+    """The files in the diff a..b that aren't docs; None when git can't read it. Renames count as a deletion and an
+    addition, so a deleted code file counts; a file counts when either side of it isn't docs."""
+    raw = git_out(cwd, "diff", "--raw", "--no-renames", "-z", a, b)
+    if raw is None:
+        return None
+    fields, code = raw.split("\0"), []
+    for i in range(0, len(fields) - 1, 2):
+        meta, path = fields[i].split(), fields[i + 1]
+        if len(meta) < 2:
+            continue
+        sides = [m for m in (meta[0].lstrip(":"), meta[1]) if m != "000000"]
+        if not all(is_docs(m, path) for m in sides):
+            code.append(path)
+    return code
+
+
+def review_section(body):
+    """(the lines of the one `## Review` section, to the next `#` or `##` heading, or None; problems)."""
+    # Only \n ends a line, and only ASCII spaces and tabs are blanks, as GitHub reads Markdown.
+    lines = [line.removesuffix("\r") for line in body.split("\n")]
+    at = [i for i, line in enumerate(lines) if REVIEW_HEADING.fullmatch(line)]
+    if not at:
+        return None, ["no `## Review` section in the pull request's description (docs/review.md)"]
+    if len(at) > 1:
+        return None, [f"{len(at)} `## Review` headings; keep exactly one (docs/review.md)"]
+    above = "\n".join(lines[:at[0]])
+    fences = [line for line in lines[:at[0]] if re.match(r" {0,3}(```|~~~)", line)]
+    if above.count("<!--") != above.count("-->") or len(fences) % 2:
+        return None, ["a comment or code block opened above `## Review` isn't closed there, so it hides the section; "
+                      "close it before the heading"]
+    rest = lines[at[0] + 1:]
+    end = next((j for j, line in enumerate(rest) if re.match(r"#{1,2}([ \t]|$)", line)), len(rest))
+    return rest[:end], []
+
+
+def plain_problems(lines):
+    bad = [line for line in lines if NOT_PLAIN.search(line) or re.match(r"( {4}|\t)|[ \t]*>", line)]
+    if bad:
+        return [f"keep the Review section plain: no HTML, comments, code blocks, quotes or indented code "
+                f"({bad[0].strip()!r})"]
+    return []
+
+
+def cells_of(line):
+    """A table row's cells, split on `|` but not on `\\|`."""
+    return [c.strip(BLANK) for c in re.split(r"(?<!\\)\|", line.strip(BLANK)[1:-1])]
+
+
+def tables(lines):
+    """(run, the line after it) for each run of lines that contain a `|`: each a table."""
+    run = []
+    for line in [*lines, ""]:
+        if "|" in line:
+            run.append(line)
+        elif run:
+            yield run, line
+            run = []
+
+
+def records(lines, commits):
+    """([(index in commits, sha)] of the readable `Reviewed at` lines, [problems])."""
+    found, problems = [], []
+    for line in lines:
+        if not line.startswith("Reviewed at"):
+            continue
+        r = REVIEWED_LINE.fullmatch(line.strip(BLANK))
+        if not r:
+            problems.append(f"can't read {line.strip(BLANK)!r}: write `Reviewed at <sha>, depth <deep|normal>`")
+            continue
+        sha, depth = r.group(1).lower(), r.group(2).lower()
+        matches = [i for i, c in enumerate(commits) if c.startswith(sha)]
+        if len(matches) != 1:
+            problems.append(f"{sha} is not a commit of this pull request" if not matches else
+                            f"{sha} names more than one commit of this pull request; give more of the sha")
+        if depth == "none":
+            problems.append("depth none is for docs-only pull requests; this one changes code: deep or normal")
+        elif depth not in DEPTHS:
+            problems.append(f"unknown depth {depth!r}: deep or normal (docs/review.md, Depth)")
+        if len(matches) == 1:
+            found.append((matches[0], commits[matches[0]]))
+    return found, problems
+
+
+def status_problem(status, commits):
+    """None when a Status cell is `fixed in <sha>[, <sha> and <sha>]` (commits of the PR) or `stands: <reason>`."""
+    if re.fullmatch(r"(?i:stands):[ \t]*[^ \t].*", status):
+        return None
+    m = re.fullmatch(r"(?i:fixed in) ([0-9a-fA-F]{7,40}(?:(?:, | and |, and )[0-9a-fA-F]{7,40})*)", status)
+    if not m:
+        return f"status {status!r}: write `fixed in <sha>` or `stands: <reason>`"
+    for sha in re.findall(r"[0-9a-fA-F]{7,40}", m.group(1)):
+        if len([c for c in commits if c.startswith(sha.lower())]) != 1:
+            return f"{sha} in {status!r} is not one commit of this pull request"
+    return None
+
+
+def table_problems(lines, commits):
+    problems = []
+    for run, after in tables(lines):
+        if after.strip(BLANK):
+            # GitHub reads a non-blank line right after a table as one more row.
+            problems.append(f"leave a blank line after a table: {after.strip(BLANK)!r}")
+        if not all(line.startswith("|") and line.rstrip(BLANK).endswith("|") for line in run):
+            problems.append("start and end every table row with |")
+            continue
+        if len(run) < 2 or not re.fullmatch(r"\|([ \t]*:?-{3,}:?[ \t]*\|)+", run[1].strip(BLANK)):
+            problems.append(f"a table needs a header row, then a | --- | row: {run[0].strip(BLANK)!r}")
+            continue
+        header = [c.lower() for c in cells_of(run[0])]
+        if "status" not in header:
+            problems.append(f"every table in the Review section needs a Status column: {run[0].strip(BLANK)!r}")
+            continue
+        at = header.index("status")
+        for line in run[2:]:
+            cells = cells_of(line)
+            name = cells[0] or "a row"
+            if len(cells) != len(header):
+                problems.append(f"{name} has {len(cells)} cells, the header {len(header)}")
+                continue
+            p = status_problem(cells[at], commits)
+            if p:
+                problems.append(f"{name}: {p}")
+    return problems
+
+
+def check_review(base, head, path):
+    cwd = os.getcwd()
+    merge_base = git_out(cwd, "merge-base", base, head)
+    log = git_out(cwd, "rev-list", f"{base}..{head}")
+    code = changed_code(cwd, merge_base, head) if merge_base else None
+    if code is None or log is None:
+        print(f"guard: can't read {base}..{head}; fetch the full history", file=sys.stderr)
+        return 2
+    if not code:
+        print("check-review: docs only; no review needed")
+        return 0
+    commits = log.split()
+    body = sys.stdin.read() if path == "-" else file_text(cwd, path)
+    lines, problems = review_section(body)
+    if lines is not None:
+        problems = plain_problems(lines)
+        found, more = records(lines, commits)
+        problems += more
+        if not found and not more:
+            problems.append("no `Reviewed at <sha>, depth <deep|normal>` line in `## Review` (docs/review.md)")
+        if found:
+            # rev-list lists the newest commit first: the newest review is the one nearest the head.
+            newest = min(found)[1]
+            after = changed_code(cwd, newest, head)
+            if after is None:
+                print(f"guard: can't read {newest[:7]}..{head}; fetch the full history", file=sys.stderr)
+                return 2
+            # Only the PR's own code: files merged in from the base aren't this PR's change.
+            after = [f for f in after if f in code]
+            if after:
+                problems.append(f"code changed after the review at {newest[:7]}: {', '.join(after[:5])}; review it "
+                                "again at the head and add a `Reviewed at` line for it")
+        problems += table_problems(lines, commits)
+    for p in problems:
+        print(f"check-review: {p}")
+    if problems:
+        print(f"check-review: {len(code)} files outside the docs changed (first: {code[0]}); edit the description "
+              "to rerun this check")
+        return 1
+    print("check-review: reviewed at the head's code, every finding answered")
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -428,6 +637,8 @@ def main(argv):
         return check_commits(*args)
     if cmd == "check-text" and len(args) == 1:
         return check_text(args[0])
+    if cmd == "check-review" and len(args) == 3:
+        return check_review(*args)
     print(__doc__, file=sys.stderr)
     return 2
 

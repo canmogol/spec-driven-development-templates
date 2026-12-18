@@ -2,7 +2,7 @@
 
 Phases in build order. Each phase ends with a gate. Why each choice was made is in `decisions.md`.
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ---
 
@@ -42,7 +42,7 @@ Spec: `../specs/001-process-core/`
 
 ## Phase 4 — Lessons from the source project
 
-- [ ] Independent review of every code pull request, redesign over patching, flaky tests fixed at the cause, more kinds of tests (spec `../specs/011-review-and-test-lessons/`)
+- [x] Independent review of every code pull request, redesign over patching, flaky tests fixed at the cause, more kinds of tests (spec `../specs/011-review-and-test-lessons/`)
 - [ ] License notices for every part, written from its build and checked in CI (spec `../specs/012-license-notices/`)
 
 **Gate:** CI green; a project generated with every type passes its own checks, the review check and the notices check included.

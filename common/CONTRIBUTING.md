@@ -17,6 +17,9 @@ source of truth. `AGENTS.md` has the full flow; this file is the short version p
 2. Work on a branch named after the spec (`NNN-<slug>`) and open a pull request to `{{DEFAULT_BRANCH}}`.
 3. Tick tasks in `tasks.md` as they are done; each task names the acceptance criteria (`AC-NN`) it proves.
 4. Small fixes (typos, docs, a bug with a regression test) don't need a spec.
+5. A pull request that changes more than docs is reviewed before it merges by someone who didn't write it
+   (`docs/review.md`); the review and its findings go in the description's `## Review` section, in the plain format
+   that file shows (every status `fixed in <sha>` or `stands: <reason>`).
 
 ## Build and test
 
@@ -36,6 +39,7 @@ python3 -I scripts/check_action_pins.py                          # every action 
 python3 -I scripts/check_lockfiles.py                            # every manifest locked
 python3 -I scripts/check_required_checks.py                      # branch protection names real jobs
 python3 -I scripts/check_placeholders.py                         # <Placeholders> left in the docs
+python3 -I scripts/check_no_retries.py                           # no test runner set to retry
 python3 -I scripts/check_toolchains.py                           # toolchain pins against the newest releases (network)
 ```
 
@@ -58,7 +62,9 @@ ruff check scripts
 | Specs | An untraced AC, an unanswered constitution article, a Done spec with open tasks |
 | Required checks | A name in `.github/required-checks` that no pull-request job has |
 | Placeholders | A `<Placeholder>` left in the docs once Phase 0 is ticked (a warning before) |
+| No retries | A test runner set to retry failing tests (Playwright, Vitest, Jest, Surefire, Failsafe, Gradle, nextest) |
 | Attribution | An attribution line in the PR's commits, title or body |
+| Review | A code PR whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code, a Review section that isn't plain, or a status other than `fixed in <sha>` or `stands: <reason>` |
 | Toolchains (nightly, `toolchains` workflow) | A pinned toolchain older than its newest stable release; the output says what to bump |
 
 `docs/testing/README.md` lists every test and check, the parts' included. A finding that is right in general but wrong

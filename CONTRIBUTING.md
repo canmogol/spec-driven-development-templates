@@ -15,6 +15,11 @@ Thanks for helping. This repository is planned with spec-driven development, lik
 2. A branch named after the spec and a pull request to `master`.
 3. A new template item gets its row in `docs/inventory.md` first.
 4. Every script change comes with tests.
+5. A pull request that changes more than docs (`*.md` files, but not `AGENTS.md`, `CLAUDE.md`, `SKILL.md` or files
+   under `.claude/` and `.github/`) is reviewed by someone who didn't write it, as `common/docs/review.md` says
+   (D-037). The reviewer fills in the description's one `## Review` section, plain (no HTML, comments, code blocks
+   or quotes): `Reviewed at <sha>, depth <deep or normal>` and a findings table; each status becomes
+   `fixed in <sha>` or `stands: <reason>` before the merge. Findings never go in review comments.
 
 ## Build and test
 
@@ -25,6 +30,7 @@ python3 -m unittest discover -s common/scripts/tests -t common/scripts/tests   #
 python3 -m unittest discover -s scripts/tests -t scripts/tests                 # new-project and check_generated
 python3 -I common/scripts/check_specs.py .                                     # this repository's own specs
 python3 -I common/scripts/check_action_pins.py .                               # this repository's workflows
+python3 -I common/scripts/check_no_retries.py .                                # no test runner set to retry
 scripts/new-project.sh --name Demo --part backend/go --part cli/rust /tmp/demo && python3 -I scripts/check_generated.py /tmp/demo --part backend/go --part cli/rust
 ```
 
@@ -41,14 +47,15 @@ ruff check scripts common/scripts
 | Job | Fails on |
 | --- | --- |
 | `lint` | shellcheck, actionlint and ruff findings; an unpinned action here or in `common/` |
-| `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs |
+| `test` | A failing test of the common scripts or of `new-project.sh`; a spec here that doesn't trace its ACs; a test runner in the templates set to retry |
 | `generate` | A generated project with a missing file, an unfilled placeholder, or a failing check or test of its own |
 | `cli` | A generated CLI (per stack) whose `cli/check.sh` (its checks, tests, build, smoke run and release pieces) fails |
 | `fullstack` | The templates applied with `--into` to a repository with a README, LICENSE and `.gitignore`, then the Go backend and the built frontend run together: `/health` and `/api` through `vite preview`'s proxy to `127.0.0.1:8080` |
 | `codeql` | A stack's CodeQL job (per stack, settings read by `scripts/codeql_job.py`) that can't analyze its generated project, or finds anything in it; nothing is uploaded |
 | `combined` | A generated project's contract replay, browser checks or CLI run against the real backend, per backend stack |
 | `attribution` | An attribution line in the PR's commits, title or body; skipped on pushes and Dependabot's pull requests |
-| `ci` | Any job above that didn't pass (`attribution` may be skipped); the lint job fails when a job is missing from its `needs:` (`scripts/check_ci_gate.py`, D-032) |
+| `review` | A code pull request whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code (none of its code changed after it), a Review section that isn't plain, or a status other than `fixed in <sha>` or `stands: <reason>`; docs-only PRs pass; skipped on pushes; editing the description reruns it |
+| `ci` | Any job above that didn't pass (`attribution` and `review` may be skipped); the lint job fails when a job is missing from its `needs:` (`scripts/check_ci_gate.py`, D-032) |
 
 Branch protection requires `ci` alone (`.github/required-checks`), so a new job counts once `ci` needs it.
 

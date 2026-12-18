@@ -12,17 +12,17 @@ development over 157 specs), sorted by where it belongs in these templates.
 | stack | One language or toolchain | `TYPE/STACK/` |
 | Source-only | Doesn't transfer; the reason is given | — |
 
-Last updated: 2026-12-15
+Last updated: 2026-12-18
 
 ## Totals
 
 | Bucket | Items |
 | --- | --- |
-| common | 113 |
+| common | 123 |
 | type | 49 |
 | stack | 73 |
 | Source-only | 25 |
-| **All** | **260** |
+| **All** | **270** |
 
 `scripts/count_inventory.py` recounts the tables below; the test of it fails when this table is out of date.
 
@@ -379,3 +379,22 @@ New items from the To Do app's template feedback (items 43 to 47), each triaged 
 | A note on persisting in Go: a save hook, the file in a package of its own | stack: go | Done: `backend/go/README.md`, Persisting |
 | The Go backend's default host and port as constants for other parts' tests | stack: go | Done: `backend/go/internal/config/config.go` |
 | A check that lists a generated project's common files older than the templates' | common | Left out: it needs a version stamp or manifest per project and a way to fetch the current files; a spec of its own |
+
+## 17. Review and testing lessons (spec 011)
+
+Practices the source project added after the templates were built: its D-224 (an adversarial review of every code
+pull request, scaled by risk), the redesign rule of 2026-12-17, the flaky-test rule of 2026-12-16 and its testing plan
+of 2026-12-15.
+
+| Item | Bucket | Where it goes, or why not |
+| --- | --- | --- |
+| Every code pull request reviewed before it merges by an agent or person that didn't write it and hasn't read the author's notes | common | Done: `common/docs/review.md`, `common/AGENTS.md` step 7 (D-037) |
+| Review depth set by risk: deep for the threat model's areas, normal for other code, tests, scripts, CI and the build, none for docs only | common | Done: `common/docs/review.md`, its deep row a placeholder the project fills |
+| What to look for, in order: security, correctness, rules, tests, records; every finding verified with quoted lines and a concrete input | common | Done: `common/docs/review.md` |
+| Redesign over patching: two rounds in a row with a new problem in the same area stop the patches for a simpler design | common | Done: `common/docs/review.md`, Redesign |
+| The review recorded in the PR description (commit, depth, findings with status), never as review comments | common | Done: `common/.github/pull_request_template.md`, `## Review` |
+| The review record checked in CI; editing the description reruns it | common | Done: `common/scripts/guard.py check-review`, the `common` job (D-037) |
+| A flaky test fixed at its cause or recorded the day it's seen; CI never rerun to get past it | common | Done: `common/docs/testing/README.md`, Flaky tests |
+| No test runner set to retry (Playwright, Vitest, Jest, Surefire, Failsafe, Gradle, nextest) | common | Done: `common/scripts/check_no_retries.py` |
+| When to add contract, load, chaos, soak, differential, benchmark and model-based tests | common | Done: `common/docs/testing/README.md`, Other kinds of tests |
+| Load, chaos, soak and differential test code in each stack | common | Left out: what is worth testing depends on the project; the guidance says when to add each |
