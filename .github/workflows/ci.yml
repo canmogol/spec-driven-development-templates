@@ -535,7 +535,7 @@ jobs:
 
   attribution:
     name: attribution
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.user.login != 'dependabot[bot]' || github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -556,10 +556,11 @@ jobs:
 
   # A code pull request merges only with an independent review recorded in its description, every finding answered
   # (common/docs/review.md, D-037). Docs-only pull requests pass without one; editing the description reruns it.
-  # Dependabot's pull requests skip it (D-038): their CI, pins and lockfile checks still run.
+  # Dependabot's pull requests skip it (D-038): their CI, pins and lockfile checks still run. Only while Dependabot
+  # itself triggered the run: anyone else's push to its branch, or edit of its description, brings the check back.
   review:
     name: review
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.user.login != 'dependabot[bot]' || github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

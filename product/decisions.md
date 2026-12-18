@@ -479,7 +479,7 @@ appears in any file or path under `common/`, `backend/`, `frontend/`, `cli/` or 
 
 **Decision.** `.github/required-checks` names `ci` alone. The `ci` job in `.github/workflows/ci.yml` runs
 `if: always()`, needs every other job, and passes only when each result is `success`; `skipped` passes only for the
-jobs in its `MAY_SKIP` list, today `attribution` (skipped by design on pushes and Dependabot's pull requests).
+jobs in its `MAY_SKIP` list, today `attribution` and `review` (skipped by design on pushes and Dependabot's pull requests).
 `failure`, `cancelled` and any other skip fail it. `scripts/check_ci_gate.py lint`, in the `lint` job, fails when a
 job is missing from `ci`'s `needs:`, when `ci` lacks `if: always()`, or when `MAY_SKIP` names a job with no `if:`
 of its own. `common/scripts/protect_branch.py`, run unfilled from this repository, protects `master` with the
@@ -604,14 +604,16 @@ checks holds where a written rule gets skipped.
 ## D-038 — Dependabot's pull requests skip the review check
 
 **Decision.** Amends D-037 for one author: a pull request opened by `dependabot[bot]` skips the `review` check, in
-this repository's CI (the `ci` gate already lets `review` be skipped) and in a generated project's. Its tests, pins and
-lockfile checks still run, and a person or agent may still review one.
+this repository's CI (the `ci` gate already lets `review` be skipped) and in a generated project's, on runs Dependabot
+itself triggered. A push to its branch or an edit of its description by anyone else runs the check, so code someone
+adds to a bump is reviewed; `attribution` follows the same rule. Its tests, pins and lockfile checks always run.
 
 **Why.** A dependency bump is code by the check's rule, so each one would wait for a recorded review that finds the
 release notes, not the project's code. `attribution` already skips them for the same reason: the project didn't write
 them.
 
-**Rejected.** Reviewing every bump; skipping only bumps of some ecosystems.
+**Rejected.** Reviewing every bump; skipping only bumps of some ecosystems; skipping on the pull request's author alone (a
+person's fix pushed to a Dependabot branch would merge unreviewed).
 
 **Source.** User, 2026-12-18: "let Dependabot's PRs skip it".
 

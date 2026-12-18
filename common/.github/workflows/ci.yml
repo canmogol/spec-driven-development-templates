@@ -93,7 +93,7 @@ jobs:
 
       # Dependabot's bodies quote upstream release notes, which the project doesn't write.
       - name: attribution
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && (github.event.pull_request.user.login != 'dependabot[bot]' || github.actor != 'dependabot[bot]')
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -105,9 +105,10 @@ jobs:
 
       # A code pull request merges only with an independent review recorded in its description, every finding
       # answered (docs/review.md). The workflow runs on `edited`, so filling in the description reruns this.
-      # Dependabot's pull requests skip it: their tests, pins and lockfile checks still run.
+      # Dependabot's pull requests skip it: their tests, pins and lockfile checks still run. Only while Dependabot
+      # itself triggered the run: anyone else's push to its branch, or edit of its description, brings the check back.
       - name: review
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && (github.event.pull_request.user.login != 'dependabot[bot]' || github.actor != 'dependabot[bot]')
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
