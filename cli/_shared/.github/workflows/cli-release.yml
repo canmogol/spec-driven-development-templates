@@ -1,6 +1,7 @@
 # Releases the CLI from a pushed tag vX.Y.Z (cli/docs/releasing.md): the tag must match the CLI's version and have
-# release notes; each Linux target builds, smoke-runs and packs the binary and checks the release pieces; then one job
-# writes SHA256SUMS, attests the files' build provenance and publishes the GitHub release with install.sh.
+# release notes; each Linux target checks the license notices, builds, smoke-runs and packs the binary and checks the
+# release pieces; then one job writes SHA256SUMS, attests the files' build provenance and publishes the GitHub release
+# with install.sh.
 name: cli-release
 
 on:
@@ -55,6 +56,11 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/cli-setup
+
+      # The archive carries cli/THIRD-PARTY-NOTICES.md and cli/third-party-licenses/: they must match what this
+      # build is made from before anything is built.
+      - name: The license notices match the build
+        run: python3 -I scripts/third_party_notices.py check cli
 
       - name: Build, smoke run, check the release pieces and pack
         env:

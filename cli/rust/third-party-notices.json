@@ -1,0 +1,19 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part (cli/README.md, Third-party notices). targets: the release targets, so every machine lists the same crates.",
+  "ecosystem": "cargo",
+  "targets": ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"],
+  "built-in": [
+    {
+      "name": "Rust's standard library, compiled into the binary",
+      "version": "the Rust release of rust-toolchain.toml",
+      "license": "MIT OR Apache-2.0",
+      "copyright": "Copyright the Rust project contributors"
+    },
+    {
+      "name": "musl, the C library linked statically into the binary",
+      "version": "the release the Rust musl targets ship",
+      "license": "MIT",
+      "copyright": "Copyright © 2005-2020 Rich Felker, et al."
+    }
+  ]
+}

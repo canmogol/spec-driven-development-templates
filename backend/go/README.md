@@ -78,6 +78,21 @@ it a save hook it calls after each change, such as `NewSaved(max, now, state, sa
 format, the atomic write and the file lock go in a package of their own (`internal/filestore`), and `main` joins
 them. The store's tests then pass a hook that records or fails, with no files.
 
+## Third-party notices
+
+`THIRD-PARTY-NOTICES.md` lists every third-party module linked into the server, with Go's standard library, with its
+version, license and copyright, and carries each NOTICE file whole; `third-party-licenses/` holds the packages' other
+license files and the text of each license used. Both are written from `go list -deps` for the Linux targets by
+`scripts/third_party_notices.py` (settings: `third-party-notices.json`); `check.sh` fails when they differ from it or a
+license isn't allowed.
+
+1. After a dependency change, from the project's top folder: `python3 -I scripts/third_party_notices.py update backend`,
+   and commit both with the change.
+2. A license the check refuses: read the package's license. If it may ship, add an exception for the package in
+   `third-party-notices.json` with `license` (as the check names it), `allow` and `why`; a license every part may use
+   goes in `config/license-allowlist.json`. Otherwise drop or replace the dependency.
+3. The notices stay in `backend/`; ship them with the server's build.
+
 ## Remove the sample
 
 The sample is `GET /api/hello` and its name limit; `GET /health` stays. Once the first real endpoint exists,

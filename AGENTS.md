@@ -82,6 +82,7 @@ tech stack, the rest (its `README.md` included) to `TYPE/`. Every stack keeps th
 | Default address | A backend listens on `127.0.0.1:8080`, set by `HOST` and `PORT`; the frontend's dev and preview servers (pinned to `127.0.0.1:5173` and `:4173`) proxy `/health` and `/api` there |
 | Starting a backend | `backend/serve.sh build`, then `backend/serve.sh run` in the foreground on `HOST` and `PORT`; `.github/actions/backend-setup` installs its toolchain in a workflow (`cli-setup` for a CLI) |
 | Remove the sample | Each stack README's `## Remove the sample` table lists every place the sample lives; a test checks each path exists |
+| License notices | `third-party-notices.json` (how the part is read, built-in rows, exceptions), and the `THIRD-PARTY-NOTICES.md` and `third-party-licenses/` its build writes; `check.sh` runs `scripts/third_party_notices.py check TYPE` (`CONTRIBUTING.md`, License notices) |
 | Display name | The parenthesis at the end of the README's first line, `# {{PROJECT_NAME}} — Backend (Go, net/http)` |
 | Dependabot groups | Named after the part: `backend-go`, `frontend-npm`, `cli-cargo` |
 | Testing rows | Tests rows are `Layer (part)`: `Unit (backend)`, `Binary (CLI)`; rows shared by a type's stacks say nothing stack-specific |

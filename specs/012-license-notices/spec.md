@@ -1,6 +1,6 @@
 # Spec 012 — License notices from the build
 
-Status: Draft · Phase: P4 · Created: 2026-12-17
+Status: Done · Phase: P4 · Created: 2026-12-17
 
 ## Summary
 
@@ -27,15 +27,17 @@ same thing (its D-230), once that has merged.
 
 | Part | Choice |
 | --- | --- |
-| Script | `common/scripts/third_party_notices.py update` and `check PART`, Python standard library only, one reader per ecosystem; the stack's `check.sh` calls `check` |
+| Script | `common/scripts/third_party_notices.py update [PART...]` and `check [PART...]`, Python standard library only, one reader per ecosystem; the stack's `check.sh` calls `check` |
+| Part settings | `PART/third-party-notices.json` from the stack: the ecosystem, the targets read, built-in rows for what the toolchain compiles in (Go's and Rust's standard libraries, musl, Native Image, Vite's and Rolldown's helpers, Spring Boot's loader) and the part's license exceptions |
 | What counts | Only what ships: runtime dependencies, never test or build-only ones |
 | Maven (Java backend, Java CLI) | `mvn dependency:list -DincludeScope=runtime` after compile (the plugin pinned in the stack's POM); licenses from POMs (following `<parent>`), copyright and NOTICE files from each jar's `META-INF` |
 | Go (backend, CLI) | `go list -deps -json` of the main package, for the modules actually linked; `go mod download -json` for each module's folder and its `LICENSE*`, `NOTICE*` and `COPYING*` files; the license read from a known-text match of the file |
 | Rust (backend, CLI) | `cargo metadata --format-version 1` with the dependency graph of the binary, normal dependencies only; the `license` field (SPDX), files from each crate's folder |
 | npm (TypeScript backend, frontend) | `package-lock.json` packages not marked `dev`; the `license` field and files from `node_modules/<name>/` |
-| Allowlist | `config/license-allowlist.json` in the generated project: SPDX ids allowed (default Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unicode-3.0, Zlib), a map from license names to ids, and per-package exceptions with a reason |
-| Files | `PART/THIRD-PARTY-NOTICES.md`: one row per package and version (license linked, copyright lines, at most three), then each NOTICE file whole; other license files copied to `PART/third-party-licenses/<package>/` and linked |
-| Shipping | The CLI release workflow puts both in every archive and `install.sh` installs them beside the binary's docs; the frontend build copies them into the bundle at `/third-party-notices.md`; a backend keeps them in its folder |
+| Allowlist | `config/license-allowlist.json` in the generated project: SPDX ids allowed (default Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unicode-3.0, Zlib) and a map from POM license names to ids; per-package exceptions, each with the license as reviewed and a reason, in the part's `third-party-notices.json`; license texts in `config/license-texts/` |
+| Files | `PART/THIRD-PARTY-NOTICES.md`: one row per package and version (license, copyright lines, at most three), then each NOTICE file whole; other license files copied to `PART/third-party-licenses/<package>@<version>/` and the texts of the licenses used to `PART/third-party-licenses/ID.txt`, each linked. Both files are written whole by the script |
+| Shipping | The CLI release workflow puts both in every archive and `install.sh` installs them, with the README and LICENSE, in `share/doc/NAME` beside the binary's folder (`--doc-dir`); the frontend build copies them into the bundle at `/third-party-notices.md`; a backend keeps them in its folder |
+| Templates | Each stack carries its notices as its build writes them, so a generated project passes `check` on day one; CI's `generate` and `cli` jobs run each stack's `check.sh`, so a stack whose notices are behind its manifest fails here first |
 | CI | Each part's PR job runs `check` through `check.sh`; the script's tests run in the `common` job |
 
 ## Acceptance criteria
@@ -63,5 +65,7 @@ same thing (its D-230), once that has merged.
 
 ## Open questions
 
-- Whether the frontend serves the notices at `/third-party-notices.md` or only puts them in the bundle's folder: to settle after the source project's design is final.
+Each has a default meanwhile, in `plan.md` (Open questions), until the lead records the answer.
+
+- Whether the frontend serves the notices at `/third-party-notices.md` or only puts them in the bundle's folder.
 - Whether a backend that later gets a container image ships them in the image: no image template exists yet.

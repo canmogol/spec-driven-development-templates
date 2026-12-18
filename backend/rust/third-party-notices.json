@@ -1,0 +1,13 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part (backend/README.md, Third-party notices). targets: the Linux targets the server is built for, so every machine lists the same crates.",
+  "ecosystem": "cargo",
+  "targets": ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"],
+  "built-in": [
+    {
+      "name": "Rust's standard library, compiled into the binary",
+      "version": "the Rust release of rust-toolchain.toml",
+      "license": "MIT OR Apache-2.0",
+      "copyright": "Copyright the Rust project contributors"
+    }
+  ]
+}

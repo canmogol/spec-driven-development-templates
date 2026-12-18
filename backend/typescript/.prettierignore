@@ -4,3 +4,4 @@ reports/
 .stryker-tmp/
 package-lock.json
 *.md
+third-party-licenses/

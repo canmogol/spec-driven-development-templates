@@ -156,9 +156,14 @@
         </configuration>
       </plugin>
 
+      <!-- No tools jar (layered extraction for images) in BOOT-INF/lib: it would ship without a license notice, and
+           scripts/third_party_notices.py fails on a jar there that the dependency list doesn't have. -->
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <includeTools>false</includeTools>
+        </configuration>
       </plugin>
 
       <!-- Mutation testing, nightly only: ./mvnw -Pmutation verify. Fails below the threshold. -->
