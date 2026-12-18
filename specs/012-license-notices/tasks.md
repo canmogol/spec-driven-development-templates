@@ -5,7 +5,7 @@ Spec: `spec.md` · Plan: `plan.md` · Created: 2026-12-18
 Format: `- [ ] T### [P] description (AC-xx)`. `[P]` = can run in parallel with other `[P]` tasks in the same group.
 
 ## Group 1 — Records first
-- [ ] T001 Inventory section 18, one row per item, and the totals (AC-05)
+- [x] T001 Inventory section 18, one row per item, and the totals (AC-05)
 
 ## Group 2 — The script
 - [ ] T002 Tests for license expressions, known texts, the allowlist, exceptions, the output and `main` (`check` on a changed, missing and no longer shipped file; `update` removing stale files), then `common/scripts/third_party_notices.py` (AC-01, AC-02, AC-03)
