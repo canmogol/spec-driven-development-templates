@@ -3,7 +3,7 @@
 Decision log. Each entry records what was decided, why, and what was rejected.
 Status values: **Accepted**, **Proposed**, **Open**.
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ---
 
@@ -50,6 +50,7 @@ Last updated: 2026-12-18
 | D-037 | A code pull request can't merge until its description records an independent review with every finding answered; a CI check enforces it | Accepted |
 | D-038 | Dependabot's pull requests skip the `review` check, here and in every generated project, on runs Dependabot itself triggered; anyone else's push or edit runs it; their tests, pins and lockfile checks still run | Accepted |
 | D-039 | This repository's deep-review areas are the guards (`common/scripts/guard.py`, `.githooks/`, `agent-settings.json`), `protect_branch.py`, the workflows' permissions and anything that downloads or runs a tool; everything else is reviewed normal | Accepted |
+| D-040 | License notices (spec 012): every part's notices written from its build; every license a package lists must be allowed; copyleft jars as per-stack exceptions; GFTC only for the Native Image runtime; no proc-macros; Linux release targets; copied third-party texts kept unchanged, emails included (an Article II exception for those files only); exceptions in each part's settings; a dependency bump needs its notices refreshed | Accepted |
 
 ---
 
@@ -632,6 +633,29 @@ anything that downloads or runs a tool. Everything else is reviewed normal. `AGE
 
 **Source.** User, 2026-12-18: "Yes, these are the right areas".
 
+## D-040 — License notices from the build
+
+**Decision.** Spec 012's choices, kept as built:
+
+| Part | Choice |
+| --- | --- |
+| Frontend | The bundle serves its notices at `/third-party-notices.md`, with `third-party-licenses/` beside it |
+| Images | A future container image template ships the notices; until then a backend keeps them in its folder |
+| Several licenses | When a package lists several licenses, every one must be allowed |
+| Copyleft jars | EPL-2.0, LGPL-2.1 and GPL-2.0 with the Classpath exception are per-package exceptions in `backend/java`; the default allowlist stays permissive |
+| GFTC | Allowed only for the Java CLI's Native Image runtime row; its README says the GFTC forbids distributing for a fee |
+| Rust proc-macros | Not listed: they run in the compiler and aren't linked |
+| Targets | Notices are written for the Linux release targets; `check` fails when a release builds a target the part doesn't list |
+| Copied texts | Third-party copyright lines and license files are copied unchanged, authors' emails included. This is an exception to Article II for `THIRD-PARTY-NOTICES.md` and `third-party-licenses/` only, since the licenses require the notices as written |
+| Exceptions | Each part's `third-party-notices.json` holds its own exceptions, each naming the license reviewed and why; one for a package with no license found records the sha256 of the files reviewed |
+| Bumps | A dependency bump, Dependabot's included, fails CI until that part's notices are refreshed (`CONTRIBUTING.md` says how) |
+
+**Why.** Open-source licenses ask that their texts go with every copy; writing them from the build and checking them in CI keeps them true as dependencies change.
+
+**Rejected.** Notices kept by hand; one shared exceptions list for every stack; dropping emails from copied texts (the licenses require them unchanged).
+
+**Source.** User, 2026-12-19: kept all ten choices of spec 012.
+
 ---
 
 ## Questions and answers
@@ -677,3 +701,4 @@ anything that downloads or runs a tool. Everything else is reviewed normal. `AGE
 | Q37 | Should a code pull request fail CI until its review is recorded? | Yes; `check-review` fails it until the description records a finished review | Spec 011, the source project's review gate | D-037 |
 | Q38 | Should Dependabot's pull requests need a recorded review? | No; they skip `review` as they skip `attribution`, here and in generated projects | Every bump would wait on a review of release notes | D-038 |
 | Q39 | Which areas of this repository get a deep review? | The guards, `protect_branch.py`, workflow permissions and anything that downloads or runs a tool | Sets where review depth goes | D-039 |
+| Q40 | Keep spec 012's ten license-notice choices? | Yes, all ten | Sets how generated projects carry third-party notices | D-040 |
