@@ -33,6 +33,8 @@ class CheckPlaceholdersTest(unittest.TestCase):
         code, out = run({"product/roadmap.md": ROADMAP.format(a="x", b="x").replace("<Title>", "One")
                          .replace("<Item>", "Item"), "README.md": text, "specs/000-template/spec.md": "<Title>\n",
                          ".github/pull_request_template.md": "<What changed>\n", "node_modules/x/README.md": "<X>\n",
+                         "cli/THIRD-PARTY-NOTICES.md": "| Copyright Ada <Ada at example> |\n",
+                         "cli/third-party-licenses/x@1/LICENSE.md": "Copyright <Year> <Owner>\n",
                          "notes.txt": "<Not markdown>\n"})
         self.assertEqual(0, code, out)
         self.assertIn("no placeholders left", out)

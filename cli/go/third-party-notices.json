@@ -1,0 +1,14 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part (cli/README.md, Third-party notices). targets: the Linux targets the binary is built for, so every machine lists the same modules.",
+  "ecosystem": "go",
+  "main": ".",
+  "targets": ["linux/amd64", "linux/arm64"],
+  "built-in": [
+    {
+      "name": "Go's standard library and runtime, compiled into the binary",
+      "version": "the Go release of go.mod's go line",
+      "license": "BSD-3-Clause",
+      "copyright": "Copyright 2009 The Go Authors"
+    }
+  ]
+}

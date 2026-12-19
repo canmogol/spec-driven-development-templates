@@ -60,6 +60,21 @@ requests carry its name. Behind a proxy or on a public name, set `ALLOWED_HOSTS`
 
 The owner allows its use with `#[allow(clippy::disallowed_methods)]` and a comment that says why.
 
+## Third-party notices
+
+`THIRD-PARTY-NOTICES.md` lists every third-party crate linked into the server, with Rust's standard library, with its
+version, license and copyright, and carries each NOTICE file whole; `third-party-licenses/` holds the packages' other
+license files and the text of each license used. Both are written from `cargo metadata` for the Linux targets (normal
+dependencies, no proc-macros) by `scripts/third_party_notices.py` (settings: `third-party-notices.json`); `check.sh`
+fails when they differ from it or a license isn't allowed.
+
+1. After a dependency change, from the project's top folder: `python3 -I scripts/third_party_notices.py update backend`,
+   and commit both with the change.
+2. A license the check refuses: read the package's license. If it may ship, add an exception for the package in
+   `third-party-notices.json` with `license` (as the check names it), `allow` and `why`; a license every part may use
+   goes in `config/license-allowlist.json`. Otherwise drop or replace the dependency.
+3. The notices stay in `backend/`; ship them with the server's binary.
+
 ## Remove the sample
 
 The sample is `GET /api/hello` and its name limit; `GET /health` stays. Once the first real endpoint exists,

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -110,6 +110,7 @@ describe("checkDist", () => {
     mkdirSync(join(root, "assets"));
     writeFileSync(join(root, "index.html"), html);
     writeFileSync(join(root, "assets", "index.js"), "console.log(1);\n");
+    writeFileSync(join(root, "third-party-notices.md"), "# Third-party notices\n");
     return root;
   }
 
@@ -124,5 +125,11 @@ describe("checkDist", () => {
   it("names the file of an inline script", () => {
     const { problems } = checkDist(dist(`<head>${META}</head><script>alert(1)</script>`));
     expect(problems).toEqual([expect.stringMatching(/^index\.html: inline <script>/)]);
+  });
+
+  it("fails a build without the license notices", () => {
+    const root = dist(`<head>${META}</head><script type="module" src="/assets/index.js"></script>`);
+    rmSync(join(root, "third-party-notices.md"));
+    expect(checkDist(root).problems).toEqual([expect.stringMatching(/^no third-party-notices\.md/)]);
   });
 });

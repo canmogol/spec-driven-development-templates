@@ -115,6 +115,11 @@
           <artifactId>maven-site-plugin</artifactId>
           <version>3.22.0</version>
         </plugin>
+        <!-- The runtime dependency list scripts/third_party_notices.py reads: ./mvnw dependency:list -->
+        <plugin>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>3.11.0</version>
+        </plugin>
         <!-- The dependency list (target/bom.json) the nightly vulnerability scan reads: ./mvnw cyclonedx:makeBom -->
         <plugin>
           <groupId>org.cyclonedx</groupId>

@@ -618,6 +618,14 @@ class CheckGeneratedPlaceholdersTest(unittest.TestCase):
         self.assertIn("product/tech-stack.md: placeholder row under '## Tools of the parts', which --part backend/go"
                       " fills: | <Part> |", out)
 
+    def test_the_license_notices_third_party_texts_are_not_fill_ins(self):
+        for rel in ("backend/THIRD-PARTY-NOTICES.md", "backend/third-party-licenses/x@1/LICENSE.md"):
+            os.makedirs(os.path.dirname(os.path.join(self.target, rel)), exist_ok=True)
+            with open(os.path.join(self.target, rel), "a", encoding="utf-8") as f:
+                f.write("\nCopyright <Year> <Owner>\n")
+        code, out = check(self.target, "backend/go")
+        self.assertEqual(0, code, out)
+
 
 if __name__ == "__main__":
     unittest.main()

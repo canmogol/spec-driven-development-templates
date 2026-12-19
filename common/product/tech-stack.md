@@ -19,6 +19,7 @@ Last updated: {{DATE}}
 | shellcheck | Shell scripts and git hooks | v0.12.0 |
 | actionlint | Workflows | 1.7.12 |
 | ruff | Python scripts | 0.17.6 |
+| Each part's build tool, read by `scripts/third_party_notices.py` | License notices of what each part ships; licenses allowed in `config/license-allowlist.json` | — |
 
 ## Tools of the parts
 

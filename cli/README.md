@@ -23,6 +23,7 @@ From the inventory's **type: cli** rows (`../docs/inventory.md`).
 | A tag-triggered release: build per target, smoke run, `SHA256SUMS`, build provenance attestation, `gh release create --verify-tag` | `_shared/.github/workflows/cli-release.yml` | — |
 | Nightly heavier checks | `_shared/.github/workflows/cli-nightly.yml`, the stack's `scripts/nightly.sh` | — |
 | `cli/docs/releasing.md`, `cli/docs/releases/` | `_shared/docs/` | `release-version.sh` refuses a tag without notes |
+| License notices of what the binary is built from, in every archive and installed by `install.sh` in `share/doc/NAME` | The stack's `THIRD-PARTY-NOTICES.md`, `third-party-licenses/` and `third-party-notices.json`; `_shared/scripts/` | `scripts/third_party_notices.py check cli` in `check.sh` and before a release; `release-check.sh` |
 
 Each stack supplies `.github/actions/cli-setup/` (its toolchain, and its CodeQL language as outputs) and
 `scripts/{version,build,check,nightly}.sh`; the shared workflows and scripts call only those.

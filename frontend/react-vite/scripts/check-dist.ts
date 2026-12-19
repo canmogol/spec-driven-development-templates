@@ -1,6 +1,7 @@
 /**
  * Checks the built app in dist/: no inline scripts or event handlers, a Content-Security-Policy meta tag without
- * unsafe sources, and the gzip size of the JavaScript and CSS within the budget. Prints a table (and writes it to the
+ * unsafe sources, the gzip size of the JavaScript and CSS within the budget, and the license notices with every
+ * file they link (scripts/notices.ts). Prints a table (and writes it to the
  * GitHub job summary when there is one). Exit code 1 on any problem.
  *
  * Usage: npm run check:dist   (after npm run build)
@@ -8,6 +9,7 @@
 import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
+import { noticesProblems } from "./notices.ts";
 
 /**
  * Gzip bytes allowed per asset kind. The template's page is about 69 kB of JavaScript (React and ReactDOM are about
@@ -129,7 +131,7 @@ export function checkDist(dist: string): { problems: string[]; report: string[] 
     }
   }
   if (!files.some((f) => extname(f) === ".html")) problems.push("no HTML file; run npm run build first");
-  problems.push(...budgetProblems(sizes));
+  problems.push(...budgetProblems(sizes), ...noticesProblems(dist));
   report.push(
     `| **JavaScript total** | | **${String(sizes.js)}** of ${String(BUDGET.js)} |`,
     `| **CSS total** | | **${String(sizes.css)}** of ${String(BUDGET.css)} |`,
@@ -145,5 +147,5 @@ if (import.meta.main) {
   if (summary !== undefined && summary !== "") appendFileSync(summary, text + "\n");
   for (const p of problems) console.error(`check-dist: ${p}`);
   if (problems.length > 0) process.exit(1);
-  console.log("check-dist: no inline scripts, the CSP is strict, the bundle is within budget");
+  console.log("check-dist: no inline scripts, the CSP is strict, the bundle is within budget, the notices are in it");
 }

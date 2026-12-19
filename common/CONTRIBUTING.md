@@ -41,6 +41,7 @@ python3 -I scripts/check_required_checks.py                      # branch protec
 python3 -I scripts/check_placeholders.py                         # <Placeholders> left in the docs
 python3 -I scripts/check_no_retries.py                           # no test runner set to retry
 python3 -I scripts/check_toolchains.py                           # toolchain pins against the newest releases (network)
+python3 -I scripts/third_party_notices.py check                  # each part's license notices against its build
 ```
 
 Linters, as CI runs them (install shellcheck, actionlint and ruff first):
@@ -66,6 +67,7 @@ ruff check scripts
 | Attribution | An attribution line in the PR's commits, title or body |
 | Review | A code PR whose description has no `Reviewed at <sha>, depth <deep or normal>` line at the head's code, a Review section that isn't plain, or a status other than `fixed in <sha>` or `stands: <reason>` |
 | Toolchains (nightly, `toolchains` workflow) | A pinned toolchain older than its newest stable release; the output says what to bump |
+| License notices (each part's job, through its `check.sh`; the CLI release) | A part's `THIRD-PARTY-NOTICES.md` or `third-party-licenses/` that differs from its build; a license not allowed |
 
 `docs/testing/README.md` lists every test and check, the parts' included. A finding that is right in general but wrong
 in one place is suppressed in that place with a comment that says why.
@@ -80,6 +82,25 @@ commit can't. Dependabot moves the SHA and the comment together. To add or updat
 2. If `type` is `tag` (an annotated tag), read its commit: `gh api repos/OWNER/REPO/git/tags/SHA --jq .object.sha`.
 3. Put the 40-hex commit SHA after `@` and `# vX.Y.Z` after it, everywhere the action is used.
 4. Run `python3 -I scripts/check_action_pins.py`.
+
+## Third-party notices
+
+Each part ships the licenses of what it is built from: `PART/THIRD-PARTY-NOTICES.md` and `PART/third-party-licenses/`,
+written by `scripts/third_party_notices.py` from the part's own build tool, runtime dependencies only. The CLI's
+release archives carry them and `install.sh` installs them; the frontend serves them at `/third-party-notices.md`; a
+backend keeps them in its folder.
+
+1. A change that adds, removes or bumps a dependency (a Dependabot pull request too) also runs
+   `python3 -I scripts/third_party_notices.py update PART` after the part's install, and commits both. The part's
+   check fails until it does.
+2. A license the check refuses stops for a person: read the package's license and decide whether it may ship.
+   - Allowed for that package only: an exception in `PART/third-party-notices.json` with `license` (the license as
+     the check names it; a later change of it fails again), `allow` and `why`.
+   - Allowed for every package: its SPDX id in `config/license-allowlist.json`, and its text in
+     `config/license-texts/ID.txt` from <https://spdx.org/licenses/>.
+   - A POM license name with no mapping: map it in `config/license-allowlist.json` (`names`).
+   - Otherwise drop or replace the dependency.
+3. The default allowlist is the permissive licenses; it is a starting point, not legal advice.
 
 ## Commits and pull requests
 

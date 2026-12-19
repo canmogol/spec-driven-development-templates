@@ -1,0 +1,29 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part, and the licenses allowed here beyond config/license-allowlist.json, each with the reason (backend/README.md, Third-party notices).",
+  "ecosystem": "maven",
+  "built-in": [
+    {
+      "name": "Spring Boot's launcher (spring-boot-loader), which spring-boot-maven-plugin puts into the executable jar",
+      "version": "the Spring Boot release of pom.xml's parent",
+      "license": "Apache-2.0",
+      "copyright": "VMware, Inc.: see org.springframework.boot:spring-boot's NOTICE file"
+    }
+  ],
+  "exceptions": {
+    "ch.qos.logback:logback-classic": {
+      "license": "EPL-2.0 AND LGPL-2.1-only",
+      "allow": ["EPL-2.0", "LGPL-2.1-only"],
+      "why": "Spring Boot's default logging. Dual licensed (the POM lists both); shipped unchanged as a separate jar, which both licenses allow with their texts and the source offer of the upstream project."
+    },
+    "ch.qos.logback:logback-core": {
+      "license": "EPL-2.0 AND LGPL-2.1-only",
+      "allow": ["EPL-2.0", "LGPL-2.1-only"],
+      "why": "As logback-classic."
+    },
+    "jakarta.annotation:jakarta.annotation-api": {
+      "license": "EPL-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+      "allow": ["EPL-2.0", "GPL-2.0-only WITH Classpath-exception-2.0"],
+      "why": "The Jakarta annotations Spring uses. Dual licensed (the POM lists both); shipped unchanged as a separate jar, which the EPL allows and the Classpath exception keeps from extending to the rest of the program."
+    }
+  }
+}

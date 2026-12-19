@@ -1,0 +1,18 @@
+{
+  "comment": "How scripts/third_party_notices.py reads this part (frontend/README.md, Third-party notices). The build copies the notices into the bundle (scripts/notices.ts). built-in: code the build tools write into the bundle themselves, though they are dev dependencies.",
+  "ecosystem": "npm",
+  "built-in": [
+    {
+      "name": "Vite's module preload polyfill, which the build adds to the bundle",
+      "version": "the vite release of package.json",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2019-present, VoidZero Inc. and Vite contributors"
+    },
+    {
+      "name": "Rolldown's runtime helpers, which Vite's bundler adds to the bundle",
+      "version": "the rolldown release Vite brings (package-lock.json)",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2024-present VoidZero Inc. & Contributors"
+    }
+  ]
+}

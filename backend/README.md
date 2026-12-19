@@ -19,6 +19,7 @@ From the inventory's **type: backend** rows (`../docs/inventory.md`).
 | CodeQL for the stack's language; a known-vulnerability scan on every PR where it is fast, and nightly | `backend-codeql.yml`; `check.sh`, `backend-nightly.yml` |
 | Coverage as a report in the job summary, not a gate | CI build job |
 | Threat model rows for the API: authentication, authorization, input validation | Security tests named in `docs/threat-model.md` |
+| License notices of every runtime dependency, written from the build (`THIRD-PARTY-NOTICES.md`, `third-party-licenses/`), kept in the part's folder | `scripts/third_party_notices.py check backend` in `check.sh` |
 
 ## What every backend stack has now (spec 002)
 

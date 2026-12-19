@@ -10,8 +10,10 @@ threat model's assets, the answer time for security reports. This check names ea
 | Every item ticked | An error per placeholder; exit 1 |
 
 What counts: `<` and a capital letter up to the next `>`, outside inline code and fenced code blocks, in every
-Markdown file but `specs/` (the spec template keeps its placeholders), `.github/` (the PR template) and built or
-downloaded folders. `<!-- comments -->`, HTML tags and `<https://...>` links don't count.
+Markdown file but `specs/` (the spec template keeps its placeholders), `.github/` (the PR template), built or
+downloaded folders, and the third-party texts `scripts/third_party_notices.py` copies (`THIRD-PARTY-NOTICES.md`,
+`third-party-licenses/`), which the project doesn't write. `<!-- comments -->`, HTML tags and `<https://...>` links
+don't count.
 
 Usage: python3 -I scripts/check_placeholders.py [ROOT]
 """
@@ -20,7 +22,9 @@ import re
 import sys
 
 SKIP = {".git", ".github", "specs", "node_modules", "target", "dist", "build", "vendor", ".venv", "__pycache__",
-        "coverage", "playwright-report", "test-results"}
+        "coverage", "playwright-report", "test-results", "third-party-licenses"}
+# Written by scripts/third_party_notices.py from the packages' own texts.
+SKIP_FILES = {"THIRD-PARTY-NOTICES.md"}
 PLACEHOLDER = re.compile(r"<[A-Z][^<>\n]*>")
 CODE = re.compile(r"`[^`\n]*`|<!--.*?-->")
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -32,7 +36,7 @@ def placeholders(root):
     for folder, dirs, names in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP)
         for name in sorted(names):
-            if not name.endswith(".md"):
+            if not name.endswith(".md") or name in SKIP_FILES:
                 continue
             path = os.path.join(folder, name)
             with open(path, encoding="utf-8") as f:
